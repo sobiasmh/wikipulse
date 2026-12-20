@@ -1,27 +1,22 @@
 import type { Summary } from '../../domain/models'
 import { formatTime } from '../format'
-import Icon from './Icon'
+import Panel from './Panel'
 
 export default function SummaryCard({ summary }: { summary: Summary | null }) {
   return (
-    <section className="panel summary" aria-labelledby="summary-title">
-      <div className="summary-heading">
-        <h2 id="summary-title">
-          <Icon name="sparkle" /> AI pulse summary
-        </h2>
-        <span className="badge">{summary?.isSample ? 'Sample, not real AI' : 'AI-generated'}</span>
-      </div>
+    <Panel title="AI pulse summary" className="summary">
       {/* aria-live makes screen readers announce a new summary when they are idle. */}
       <p className="summary-text" aria-live="polite">
         {summary?.text ?? describeMissing(summary)}
       </p>
       <p className="hint">{describeAge(summary)}</p>
-    </section>
+    </Panel>
   )
 }
 
 function describeAge(summary: Summary | null): string {
   if (!summary?.text || !summary.dataTime) return ''
+  if (summary.isSample) return 'A prepared sample, not written by AI.'
   const time = formatTime(summary.dataTime)
   return summary.isAvailable
     ? `Based on edits up to ${time}, on all wikis.`

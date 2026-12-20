@@ -7,23 +7,10 @@ export default function EditDetails({ edit }: { edit: Edit }) {
   return (
     <p className="edit-details">
       <span className="wiki-tag">{edit.wiki}</span>
-      {edit.type === 'new' && (
-        <span className="badge">
-          <Icon name="newPage" /> New page
-        </span>
-      )}
-      {edit.isBot && (
-        <span className="badge">
-          <Icon name="bot" /> Bot
-        </span>
-      )}
-      <span>
-        <Icon name="user" /> <bdi>{edit.user}</bdi>
-      </span>
-      <span>
-        <Icon name="clock" />{' '}
-        <time dateTime={edit.happenedAt.toISOString()}>{formatTime(edit.happenedAt)}</time>
-      </span>
+      {edit.type === 'new' && <Icon name="newPage" label="New page" />}
+      {edit.isBot && <Icon name="bot" label="Bot" />}
+      <bdi>{edit.user}</bdi>
+      <time dateTime={edit.happenedAt.toISOString()}>{formatTime(edit.happenedAt)}</time>
     </p>
   )
 }

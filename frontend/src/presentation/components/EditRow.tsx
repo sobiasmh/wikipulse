@@ -22,7 +22,7 @@ function EditRow({ edit, flag }: Props) {
       <EditComment comment={edit.comment} />
       {flag && (
         <p className="warning">
-          <Icon name="warning" /> <strong>Possible vandalism.</strong> {flag.ruleReasons.join('. ')}.
+          <Icon name="warning" label="Possible vandalism" /> {flag.ruleReasons.join('. ')}.
         </p>
       )}
     </li>

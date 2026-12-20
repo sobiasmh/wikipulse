@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { PageCount, PulseStats } from '../../domain/models'
 import { formatCount } from '../format'
-import Icon from './Icon'
+import Panel from './Panel'
 
 interface Props {
   stats: PulseStats | null
@@ -12,10 +12,7 @@ export default function TopPages({ stats, isStale }: Props) {
   const [articlesOnly, setArticlesOnly] = useState(false)
   const pages = (articlesOnly ? stats?.topArticles : stats?.topPages) ?? []
   return (
-    <section className={`panel top-pages ${isStale ? 'stale' : ''}`} aria-labelledby="top-pages-title">
-      <h2 id="top-pages-title">
-        <Icon name="list" /> Most-edited pages
-      </h2>
+    <Panel title="Most-edited pages" className="top-pages" isStale={isStale}>
       <p className="hint">{isStale ? 'Last known values, not live' : 'All wikis, last 5 minutes'}</p>
       <div className="choices" role="group" aria-label="Pages to count">
         <button type="button" aria-pressed={!articlesOnly} onClick={() => setArticlesOnly(false)}>
@@ -31,7 +28,7 @@ export default function TopPages({ stats, isStale }: Props) {
           <PageItem key={`${page.wiki}:${page.title}`} page={page} most={pages[0].edits} />
         ))}
       </ol>
-    </section>
+    </Panel>
   )
 }
 

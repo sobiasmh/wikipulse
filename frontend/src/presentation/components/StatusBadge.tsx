@@ -1,25 +1,20 @@
 import { describeStatus } from '../../domain/describeStatus'
 import type { ConnectionState, StreamStatus } from '../../domain/models'
-import Icon, { type IconName } from './Icon'
+import Icon from './Icon'
 
 interface Props {
   connection: ConnectionState
   stream: StreamStatus | null
 }
 
-// Different shapes, so the status does not depend on colour alone.
-const icons: Record<'good' | 'waiting' | 'problem', IconName> = {
-  good: 'connected',
-  waiting: 'clock',
-  problem: 'disconnected',
-}
-
+/** Just an icon while everything is live. Anything else needs words, so nobody misses it. */
 export default function StatusBadge({ connection, stream }: Props) {
   const { text, level } = describeStatus(connection, stream)
+  const isLive = level === 'good' && stream?.mode === 'live'
   // role="status" makes screen readers announce the text when it changes.
   return (
     <p role="status" className={`status status-${level}`}>
-      <Icon name={icons[level]} /> {text}
+      {isLive ? <Icon name="live" label={text} side="left" /> : text}
     </p>
   )
 }

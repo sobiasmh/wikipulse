@@ -185,11 +185,24 @@ main {
 
 /* --- Shared pieces --- */
 
+.panel-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+/* Pointing at an icon shows what it means. */
 .icon {
-  flex-shrink: 0;
-  width: 1.15em;
-  height: 1.15em;
+  position: relative;
+  display: inline-flex;
   vertical-align: -0.2em;
+}
+
+.icon svg {
+  width: 1.2em;
+  height: 1.2em;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -197,13 +210,40 @@ main {
   stroke-linejoin: round;
 }
 
-button .icon {
-  margin-right: 0.4rem;
+.tooltip {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.375rem;
+  background: var(--text);
+  color: var(--panel);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-50%);
 }
 
-h2 .icon {
-  margin-right: 0.15rem;
-  color: var(--accent-text);
+.tooltip-right {
+  left: calc(100% + 0.4rem);
+}
+
+.tooltip-below {
+  top: calc(100% + 0.8rem);
+  right: -0.5rem;
+  transform: none;
+}
+
+.tooltip-left {
+  right: calc(100% + 0.9rem);
+}
+
+.icon:hover .tooltip,
+button:hover .tooltip,
+button:focus-visible .tooltip {
+  visibility: visible;
 }
 
 .hint {
@@ -216,16 +256,11 @@ h2 .icon {
   color: var(--muted);
 }
 
-.badge,
 .wiki-tag,
 .section-label {
   padding: 0 0.45rem;
   border-radius: 0.375rem;
   font-size: 0.8125rem;
-}
-
-.badge {
-  border: 1px solid var(--border);
 }
 
 .wiki-tag {
@@ -286,13 +321,6 @@ h2 .icon {
   border-color: var(--accent);
 }
 
-.summary-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.3rem 0.6rem;
-}
-
 .summary-text {
   margin: 0.4rem 0;
   font-size: 1.0625rem;
@@ -316,6 +344,11 @@ h2 .icon {
   margin-top: 0.25rem;
   color: var(--danger);
   font-size: 0.9375rem;
+}
+
+/* A filled sign is a strong one, an outline is a weak one. */
+.strong-sign .icon path {
+  fill: var(--danger-border);
 }
 
 .ai-opinion {
@@ -393,7 +426,9 @@ h2 .icon {
 
 .choices button {
   padding: 0.25rem 0.7rem;
+  background: none;
   border: 0;
+  border-radius: 0.5rem;
   font-size: 0.9375rem;
   font-weight: 500;
 }
@@ -484,83 +519,60 @@ h2 .icon {
 
 /* --- Live feed --- */
 
+button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
 .feed-controls {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 1rem;
-  margin: 0.6rem 0;
+  gap: 0.5rem;
 }
 
-.feed-controls .hint {
-  flex-basis: 100%;
-}
-
-select,
-button {
-  padding: 0.45rem 0.85rem;
-  background: var(--panel);
+.feed-controls > * {
+  height: 2.25rem;
+  background-color: var(--background);
   color: inherit;
-  border: 1px solid var(--muted);
+  border: 1px solid var(--border);
   border-radius: 0.5rem;
   font: inherit;
-}
-
-select {
-  min-width: 11rem;
-  max-width: 100%;
-}
-
-button {
-  font-weight: 600;
+  font-size: 0.9375rem;
   cursor: pointer;
 }
 
-button:hover {
-  background: var(--soft);
+.feed-controls button {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  padding: 0;
+  font-size: 1rem;
 }
 
-.pause-button {
-  min-width: 9.5rem; /* the same width for both labels */
-  margin-left: auto;
-}
-
-.switch {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  cursor: pointer;
-}
-
-.switch input {
+.feed-controls select {
+  width: 9.5rem;
+  padding: 0 1.9rem 0 0.75rem;
   appearance: none;
-  width: 2.5rem;
-  height: 1.4rem;
-  margin: 0;
-  padding: 0.2rem;
-  background: var(--panel);
-  border: 1px solid var(--muted);
-  border-radius: 0.7rem;
-  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b8d98' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 0.6rem center;
+  background-repeat: no-repeat;
+  background-size: 1rem;
+  text-overflow: ellipsis;
 }
 
-.switch input::before {
-  content: '';
-  display: block;
-  width: 0.9rem;
-  height: 100%;
-  background: var(--muted);
-  border-radius: 50%;
-}
-
-.switch input:checked {
-  background: var(--accent);
+.feed-controls > :hover {
   border-color: var(--accent);
 }
 
-.switch input:checked::before {
-  margin-left: auto;
-  background: var(--on-accent);
+/* A control that is changing what you see stands out. */
+.feed-controls > .in-use {
+  background-color: var(--soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.live-feed > .hint {
+  margin-bottom: 0.6rem;
 }
 
 .feed-list {
@@ -578,6 +590,7 @@ button:hover {
   border-radius: 1.25rem;
   background: var(--accent);
   color: var(--on-accent);
+  font-weight: 600;
   box-shadow: 0 2px 10px rgb(0 0 0 / 30%);
   white-space: nowrap;
   transform: translateX(-50%);

@@ -7,7 +7,7 @@ import { useFeedFilter } from '../hooks/useFeedFilter'
 import { useHeldFeed } from '../hooks/useHeldFeed'
 import EditRow from './EditRow'
 import FeedControls from './FeedControls'
-import Icon from './Icon'
+import Panel from './Panel'
 
 const MAX_ROWS = 200
 
@@ -33,18 +33,21 @@ export default function LiveFeed({ edits, wikis, flags }: Props) {
   }
 
   return (
-    <section className="panel live-feed" aria-labelledby="live-feed-title">
-      <h2 id="live-feed-title">
-        <Icon name="pulse" /> Live feed
-      </h2>
-      <FeedControls
-        filter={filter}
-        wikis={wikis}
-        isPaused={isPaused}
-        onWikiChange={setWiki}
-        onHideBotsChange={setHideBots}
-        onTogglePause={togglePause}
-      />
+    <Panel
+      title="Live feed"
+      className="live-feed"
+      controls={
+        <FeedControls
+          filter={filter}
+          wikis={wikis}
+          isPaused={isPaused}
+          onWikiChange={setWiki}
+          onHideBotsChange={setHideBots}
+          onTogglePause={togglePause}
+        />
+      }
+    >
+      <p className="hint">Filters change the feed only, not the statistics.</p>
       <div className="feed-list">
         {isHeld && <NewEditsButton count={countNew()} onClick={showNewest} />}
         {rows.length === 0 && (
@@ -58,7 +61,7 @@ export default function LiveFeed({ edits, wikis, flags }: Props) {
           ))}
         </ul>
       </div>
-    </section>
+    </Panel>
   )
 
   /** New edits that match the filters, or null if too many have passed to be sure. */
@@ -72,7 +75,6 @@ function NewEditsButton({ count, onClick }: { count: number | null; onClick: () 
   if (count === 0) return null
   return (
     <button type="button" className="new-edits" onClick={onClick}>
-      <Icon name="arrowUp" />
       {count === null
         ? 'Show the newest edits'
         : `Show ${formatCount(count)} new ${count === 1 ? 'edit' : 'edits'}`}

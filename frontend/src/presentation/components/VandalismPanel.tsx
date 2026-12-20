@@ -5,14 +5,12 @@ import EditComment from './EditComment'
 import EditDetails from './EditDetails'
 import EditTitle from './EditTitle'
 import Icon from './Icon'
+import Panel from './Panel'
 
 function VandalismPanel({ flags }: { flags: Flag[] }) {
   const active = flags.filter((flag) => flag.isActive)
   return (
-    <section className="panel vandalism" aria-labelledby="vandalism-title">
-      <h2 id="vandalism-title">
-        <Icon name="shield" /> Possible vandalism
-      </h2>
+    <Panel title="Possible vandalism" className="vandalism">
       <p className="hint">
         All wikis. Hints only: we see an edit’s size and comment, not the changed text.
       </p>
@@ -22,7 +20,7 @@ function VandalismPanel({ flags }: { flags: Flag[] }) {
           <FlagItem key={flag.edit.id} flag={flag} />
         ))}
       </ul>
-    </section>
+    </Panel>
   )
 }
 
@@ -30,15 +28,13 @@ function FlagItem({ flag }: { flag: Flag }) {
   return (
     <li className="flag">
       <EditTitle edit={flag.edit} />
-      <p className="warning">
-        <Icon name="warning" /> <strong>{flag.isStrong ? 'Strong sign.' : 'Weak sign.'}</strong>{' '}
+      <p className={flag.isStrong ? 'warning strong-sign' : 'warning'}>
+        <Icon name="warning" label={flag.isStrong ? 'Strong sign' : 'Weak sign'} />{' '}
         {flag.ruleReasons.join('. ')}.
       </p>
       <EditDetails edit={flag.edit} />
       <EditComment comment={flag.edit.comment} />
-      <p className="ai-opinion">
-        <Icon name="sparkle" /> {describeVerdict(flag)}
-      </p>
+      <p className="ai-opinion">{describeVerdict(flag)}</p>
     </li>
   )
 }

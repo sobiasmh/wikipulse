@@ -1,6 +1,6 @@
 import type { PulseStats } from '../../domain/models'
 import { formatCount } from '../format'
-import Icon from './Icon'
+import Panel from './Panel'
 import TrendLine from './TrendLine'
 
 interface Props {
@@ -11,13 +11,7 @@ interface Props {
 
 export default function EditsPerMinute({ stats, trend, isStale }: Props) {
   return (
-    <section
-      className={`panel edits-per-minute ${isStale ? 'stale' : ''}`}
-      aria-labelledby="edits-per-minute-title"
-    >
-      <h2 id="edits-per-minute-title">
-        <Icon name="chart" /> Edits per minute
-      </h2>
+    <Panel title="Edits per minute" className="edits-per-minute" isStale={isStale}>
       <div className="number-and-trend">
         <div>
           <p className="big-number">{stats ? formatCount(stats.editsPerMinute) : '–'}</p>
@@ -25,7 +19,7 @@ export default function EditsPerMinute({ stats, trend, isStale }: Props) {
         </div>
         <TrendLine values={trend} />
       </div>
-    </section>
+    </Panel>
   )
 }
 
