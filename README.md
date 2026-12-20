@@ -70,7 +70,7 @@ npm run lint
 npm run build
 ```
 
-There are 196 backend tests and 73 frontend tests. None of them needs a network or a key.
+There are 204 backend tests and 73 frontend tests. None of them needs a network or a key.
 
 http://localhost:8000/health shows the stream's status, the last event time, the number of open dashboards, and how many events were skipped and why.
 
@@ -118,6 +118,7 @@ The frontend has three layers. `domain/` holds the data types and plain function
 - The summary gets only the names and edit counts of the busiest articles, not raw edits. It gives no numbers, because they would soon disagree with the live ones beside it. The stream does not say *why* a page is busy, so the AI is told never to give a reason.
 - Simple rules check every edit, and only suspicious ones go to the AI. This saves calls and keeps flags working when the AI is down.
 - The AI can clear a weak sign, such as rude words in a comment. It can never clear a strong one, such as an emptied page: if the AI thinks that edit is fine, it stays in a calmer style below the others.
+- A run of quick edits by one person to one page gets one flag with an updated count, so a busy editor cannot fill the panel.
 - AI calls run separately from the stream, with a time limit, one retry, and limits per minute and per day. They happen only while a dashboard is open.
 
 **Untrusted text**

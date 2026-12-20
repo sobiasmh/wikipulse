@@ -39,6 +39,7 @@ class Signal:
 
     reason: str
     strong: bool
+    is_run: bool = False  # about a run of edits, not only this one
 
 
 class Rule(ABC):
@@ -96,7 +97,7 @@ class RapidRepeatEdits(Rule):
             if other == key and event.timestamp - MINUTE < time <= event.timestamp
         )
         if edits >= REPEAT_EDITS:
-            return Signal(f"{edits} edits to this page in a minute", strong=False)
+            return Signal(f"{edits} edits to this page in a minute", strong=False, is_run=True)
         return None
 
     def clear(self) -> None:

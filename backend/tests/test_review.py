@@ -1,5 +1,6 @@
 import asyncio
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -241,6 +242,68 @@ def test_answer_is_dropped_if_the_recording_restarted_meanwhile(add_same_edit_ag
     assert [flag["verdict"] for flag in setup.reviewer.flags()] == (
         ["waiting"] if add_same_edit_again else []
     )
+
+
+def quick_edits(count: int, start: float = 1_000.0, **changes) -> list[Event]:
+    """Quick edits to one page by one person. From the fifth on, each one has a signal."""
+    fields = {"title": "Mars", "comment": ""} | changes
+    return [
+        weak_edit(f"{start}-{i}", timestamp=start + i, **fields) for i in range(count)
+    ]
+
+
+def test_a_run_of_quick_edits_gets_one_flag_with_the_newest_count():
+    setup = Setup(*quick_edits(8))
+    [flag] = setup.reviewer.flags()
+    assert flag["edit"]["id"] == "1000.0-4"
+    assert flag["rule_reasons"] == ["8 edits to this page in a minute"]
+    assert setup.broadcaster.messages[-1] == {"type": "flag", "flag": flag}
+
+
+def test_a_longer_run_keeps_the_ai_opinion_and_is_not_asked_about_again():
+    edits = quick_edits(7)
+    setup = Setup(*edits[:5])
+    setup.review()
+    for edit in edits[5:]:
+        setup.reviewer.check(edit)
+    setup.seconds += REVIEW_INTERVAL
+    setup.review()
+    [flag] = setup.reviewer.flags()
+    assert flag["verdict"] == "probably_fine"
+    assert flag["active"] is False
+    assert len(setup.ai.asked) == 1
+
+
+def test_a_run_that_grows_while_the_ai_thinks_keeps_the_new_count_and_the_answer():
+    edits = quick_edits(6)
+    setup = Setup(*edits[:5])
+    setup.ai.while_thinking = lambda: setup.reviewer.check(edits[5])
+    setup.review()
+    [flag] = setup.reviewer.flags()
+    assert flag["rule_reasons"] == ["6 edits to this page in a minute"]
+    assert flag["verdict"] == "probably_fine"
+
+
+@pytest.mark.parametrize(
+    "later",
+    [
+        quick_edits(5, start=2_000.0),  # long after the first run ended
+        quick_edits(5, title="Venus"),
+        quick_edits(5, user="Bo"),
+        quick_edits(5, wiki="frwiki"),
+    ],
+    ids=["time", "title", "user", "wiki"],
+)
+def test_different_runs_get_their_own_flags(later):
+    later = [replace(edit, id=f"later {edit.id}") for edit in later]
+    assert len(Setup(*quick_edits(5), *later).reviewer.flags()) == 2
+
+
+def test_blanking_during_a_run_gets_its_own_strong_flag():
+    blanking = strong_edit("blank", title="Mars", timestamp=1_005.0)
+    setup = Setup(*quick_edits(5), blanking)
+    assert len(setup.reviewer.flags()) == 2
+    assert setup.flag("blank")["strong"] is True
 
 
 def test_a_bug_does_not_stop_later_reviews(monkeypatch):

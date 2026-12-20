@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from app.ai import AiProvider, AiUnavailable
 from app.broadcast import Broadcaster
 from app.events import Event
+from app.stats import MINUTE
 from app.vandalism import VandalismDetector
 
 REVIEW_INTERVAL = 60  # seconds between AI calls
@@ -65,6 +66,8 @@ class Flag:
     strong: bool
     verdict: Verdict = "waiting"
     ai_reason: str | None = None
+    # For a run of quick edits: when the newest one happened. None for any other flag.
+    run_seen_at: float | None = None
 
     @property
     def active(self) -> bool:
@@ -109,11 +112,22 @@ class FlagReviewer:
         signals = self._detector.check(event)
         if not signals:
             return
+        reasons = tuple(signal.reason for signal in signals)
+        # An edit with any other signal always gets its own flag.
+        is_run = all(signal.is_run for signal in signals)
+        run_seen_at = event.timestamp if is_run else None
+        earlier = self._flag_for_run(event) if is_run else None
+        if earlier is not None:
+            # Update the count and keep the AI's opinion, so one busy person cannot fill
+            # the panel or the AI's queue.
+            self._save(replace(earlier, rule_reasons=reasons, run_seen_at=run_seen_at))
+            return
         self._save(
             Flag(
                 event=event,
-                rule_reasons=tuple(signal.reason for signal in signals),
+                rule_reasons=reasons,
                 strong=any(signal.strong for signal in signals),
+                run_seen_at=run_seen_at,
             )
         )
         waiting = self._waiting()
@@ -148,15 +162,17 @@ class FlagReviewer:
         self._last_try = now
         reviews = await self._ask(batch)
         for flag in batch:
-            if self._flags.get(flag.event.id) is not flag:
+            # The flag may have a new count by now, so continue from the newest version.
+            current = self._flags.get(flag.event.id)
+            if current is None or current.event is not flag.event or current.verdict != "waiting":
                 continue  # cleared or given up on while we waited
             review = reviews.get(flag.event.id)
             if review is None:
-                self._save(replace(flag, verdict="not_checked"))
+                self._save(replace(current, verdict="not_checked"))
             else:
                 verdict = "suspicious" if review.suspicious else "probably_fine"
                 reason = " ".join(review.reason.split())[:MAX_REASON] or None
-                self._save(replace(flag, verdict=verdict, ai_reason=reason))
+                self._save(replace(current, verdict=verdict, ai_reason=reason))
 
     async def _ask(self, batch: list[Flag]) -> dict[str, EditReview]:
         """Return the AI's reviews by edit id, or nothing if it is unavailable."""
@@ -181,6 +197,18 @@ class FlagReviewer:
             "size_change_in_bytes": event.size_change,
             "why_picked": list(flag.rule_reasons),
         }
+
+    def _flag_for_run(self, event: Event) -> Flag | None:
+        """The flag for this person's run of edits to this page, if it is still going on."""
+        for flag in self._flags.values():
+            if (
+                flag.run_seen_at is not None
+                and event.timestamp - flag.run_seen_at < MINUTE
+                and (flag.event.wiki, flag.event.title, flag.event.user)
+                == (event.wiki, event.title, event.user)
+            ):
+                return flag
+        return None
 
     def _waiting(self) -> list[Flag]:
         return [flag for flag in self._flags.values() if flag.verdict == "waiting"]
