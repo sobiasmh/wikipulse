@@ -26,6 +26,10 @@ class RollingStats:
         self._seen_ids: OrderedDict[str, None] = OrderedDict()  # oldest first
         self._events: list[Event] = []  # in arrival order, not time order
 
+    def clear(self) -> None:
+        self._seen_ids.clear()
+        self._events.clear()
+
     def add(self, event: Event) -> bool:
         """Record an edit. Returns False if it is a duplicate."""
         if event.id in self._seen_ids:

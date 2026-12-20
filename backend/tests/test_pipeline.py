@@ -1,0 +1,161 @@
+import json
+
+from app.pipeline import Pipeline, StreamClock
+from app.stats import RollingStats
+from app.stream_client import EventSource
+
+
+class FakeTime:
+    def __init__(self):
+        self.seconds = 0.0
+
+    def __call__(self) -> float:
+        return self.seconds
+
+
+class FakeSource(EventSource):
+    mode = "replay"
+
+    async def lines(self):
+        yield ""
+
+
+class RecordingBroadcaster:
+    """Remembers messages instead of sending them."""
+
+    def __init__(self):
+        self.messages: list[dict] = []
+
+    def send(self, message: dict) -> None:
+        self.messages.append(message)
+
+
+def make_line(id: int, timestamp: float = 1000) -> str:
+    return json.dumps(
+        {"id": id, "type": "edit", "wiki": "enwiki", "title": "Mars", "timestamp": timestamp}
+    )
+
+
+def make_pipeline() -> tuple[Pipeline, RecordingBroadcaster, FakeSource]:
+    source, broadcaster = FakeSource(), RecordingBroadcaster()
+    pipeline = Pipeline(source, RollingStats(), StreamClock(monotonic=FakeTime()), broadcaster)
+    return pipeline, broadcaster, source
+
+
+def ids(message: dict) -> list[str]:
+    return [edit["id"] for edit in message["edits"]]
+
+
+# --- StreamClock ---
+
+
+def test_clock_has_no_time_before_the_first_edit():
+    assert StreamClock().now() is None
+
+
+def test_clock_keeps_moving_when_edits_stop():
+    time = FakeTime()
+    clock = StreamClock(monotonic=time)
+    clock.observe(1000)
+    time.seconds = 30
+    assert clock.now() == 1030
+
+
+def test_clock_follows_the_replay_speed():
+    time = FakeTime()
+    clock = StreamClock(speed=5, monotonic=time)
+    clock.observe(1000)
+    time.seconds = 2
+    assert clock.now() == 1010
+
+
+def test_late_edit_does_not_move_the_clock_back():
+    clock = StreamClock(monotonic=FakeTime())
+    clock.observe(1000)
+    clock.observe(923)
+    assert clock.now() == 1000
+
+
+def test_one_big_jump_is_ignored_but_two_in_a_row_are_believed():
+    clock = StreamClock(monotonic=FakeTime())
+    clock.observe(1000)
+    clock.observe(9000)
+    assert clock.now() == 1000
+    clock.observe(1001)  # back to normal, so the jump was a bad timestamp
+    clock.observe(9000)
+    assert clock.now() == 1001
+    clock.observe(9001)
+    assert clock.now() == 9001
+
+
+# --- Pipeline ---
+
+
+def test_edits_are_sent_in_one_batch_and_only_once():
+    pipeline, broadcaster, _ = make_pipeline()
+    pipeline.handle_line(make_line(1))
+    pipeline.handle_line(make_line(2))
+    pipeline.publish_edits()
+    pipeline.publish_edits()  # nothing new, so nothing is sent
+
+    assert len(broadcaster.messages) == 1
+    assert broadcaster.messages[0]["type"] == "edits"
+    assert ids(broadcaster.messages[0]) == ["enwiki:1", "enwiki:2"]
+
+
+def test_bad_lines_and_duplicates_are_counted_not_sent():
+    pipeline, broadcaster, _ = make_pipeline()
+    for line in [make_line(1), make_line(1), "not json"]:
+        pipeline.handle_line(line)
+    pipeline.publish_edits()
+
+    assert ids(broadcaster.messages[0]) == ["enwiki:1"]
+    assert pipeline.skipped == {"duplicate": 1, "malformed": 1}
+
+
+def test_snapshot_has_only_edits_that_were_already_sent():
+    # Otherwise a new browser would get the waiting edits twice.
+    pipeline, _, _ = make_pipeline()
+    pipeline.handle_line(make_line(1))
+    pipeline.publish_edits()
+    pipeline.handle_line(make_line(2))
+
+    snapshot = pipeline.snapshot()
+    assert ids(snapshot) == ["enwiki:1"]
+    assert snapshot["stats"]["edits_per_minute"] == 2
+    assert snapshot["stats"]["top_pages"] == [{"wiki": "enwiki", "title": "Mars", "edits": 2}]
+
+
+def test_snapshot_is_limited_to_the_latest_200_edits():
+    pipeline, _, _ = make_pipeline()
+    for id in range(250):
+        pipeline.handle_line(make_line(id))
+    pipeline.publish_edits()
+    edits = ids(pipeline.snapshot())
+    assert len(edits) == 200
+    assert edits[-1] == "enwiki:249"
+
+
+def test_status_is_sent_only_when_it_changes():
+    pipeline, broadcaster, source = make_pipeline()
+    pipeline.publish_status()
+    pipeline.publish_status()
+    source.connected = True
+    pipeline.publish_status()
+    assert [message["connected"] for message in broadcaster.messages] == [False, True]
+
+
+def test_restart_clears_everything_so_the_recording_can_play_again():
+    pipeline, broadcaster, _ = make_pipeline()
+    pipeline.handle_line(make_line(1))
+    pipeline.publish_edits()
+    pipeline.restart()
+
+    cleared = broadcaster.messages[-1]
+    assert cleared["type"] == "snapshot"
+    assert cleared["edits"] == []
+    assert cleared["stats"]["edits_per_minute"] == 0
+
+    pipeline.handle_line(make_line(1))  # not a duplicate any more
+    pipeline.publish_edits()
+    assert ids(broadcaster.messages[-1]) == ["enwiki:1"]

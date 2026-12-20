@@ -21,8 +21,11 @@ def play(path, speed=1.0) -> tuple[list[str], list[float]]:
     async def fake_sleep(seconds: float) -> None:
         waits.append(seconds)
 
+    def fake_monotonic() -> float:
+        return sum(waits)  # time only passes by sleeping
+
     async def collect() -> list[str]:
-        source = ReplaySource(path, speed, sleep=fake_sleep)
+        source = ReplaySource(path, speed, sleep=fake_sleep, monotonic=fake_monotonic)
         return [line.rstrip("\n") async for line in source.lines()]
 
     return asyncio.run(collect()), waits

@@ -1,0 +1,164 @@
+"""Connects everything: source -> clean events -> statistics -> browsers."""
+
+import asyncio
+import itertools
+import logging
+import time
+from collections import Counter, deque
+from collections.abc import Callable
+from dataclasses import asdict
+
+from app.broadcast import Broadcaster
+from app.events import Event, SkipEvent, parse_event
+from app.stats import RollingStats
+from app.stream_client import EventSource
+
+PUBLISH_INTERVAL = 0.25  # seconds between batches of edits
+TICKS_PER_STATS = 4  # so statistics go out once a second
+SNAPSHOT_EDITS = 200
+RESTART_DELAY = 3  # seconds between the end of a recording and playing it again
+MAX_CLOCK_JUMP = 60  # seconds
+
+logger = logging.getLogger(__name__)
+
+
+class StreamClock:
+    """Tells the stream's own time: the newest edit's time, plus the time passed since.
+
+    This does not depend on the computer's clock being right, and it works for an old
+    recording too. If the stream stops, the clock keeps going, so old edits still expire.
+    """
+
+    def __init__(self, speed: float = 1.0, monotonic: Callable[[], float] = time.monotonic):
+        self._speed = speed
+        self._monotonic = monotonic  # a stopwatch that never jumps, unlike the wall clock
+        self.reset()
+
+    def reset(self) -> None:
+        self._newest: float | None = None
+        self._seen_at = 0.0
+        self._ignored_jump = False
+
+    def now(self) -> float | None:
+        """The stream's time, or None before the first edit."""
+        if self._newest is None:
+            return None
+        return self._newest + (self._monotonic() - self._seen_at) * self._speed
+
+    def observe(self, timestamp: float) -> None:
+        now = self.now()
+        if now is not None:
+            if timestamp <= now:
+                return
+            # One edit far in the future is probably a bad timestamp, so ignore it.
+            # Two in a row mean time really has moved on.
+            if timestamp > now + MAX_CLOCK_JUMP and not self._ignored_jump:
+                self._ignored_jump = True
+                return
+        self._ignored_jump = False
+        self._newest = timestamp
+        self._seen_at = self._monotonic()
+
+
+class Pipeline:
+    def __init__(
+        self,
+        source: EventSource,
+        stats: RollingStats,
+        clock: StreamClock,
+        broadcaster: Broadcaster,
+    ):
+        self._source = source
+        self._stats = stats
+        self._clock = clock
+        self._broadcaster = broadcaster
+        self._waiting: list[Event] = []  # edits not sent to browsers yet
+        self._recent: deque[Event] = deque(maxlen=SNAPSHOT_EDITS)  # edits already sent
+        self._last_status: dict | None = None
+        self.skipped: Counter[str] = Counter()  # reason -> how many
+
+    async def run(self) -> None:
+        """Read and publish until cancelled."""
+        try:
+            async with asyncio.TaskGroup() as tasks:
+                tasks.create_task(self._read())
+                tasks.create_task(self._publish())
+        except Exception:
+            logger.exception("The pipeline stopped because of a bug")
+            raise
+
+    async def _read(self) -> None:
+        while True:
+            async for line in self._source.lines():
+                self.handle_line(line)
+            # Only a recording ends. Play it again from the start.
+            await asyncio.sleep(RESTART_DELAY)
+            self.restart()
+
+    async def _publish(self) -> None:
+        for tick in itertools.count():
+            self.publish_edits()
+            self.publish_status()
+            if tick % TICKS_PER_STATS == 0:
+                self._broadcaster.send(self._stats_message())
+            await asyncio.sleep(PUBLISH_INTERVAL)
+
+    def handle_line(self, line: str) -> None:
+        try:
+            event = parse_event(line)
+        except SkipEvent as skipped:
+            self.skipped[skipped.reason] += 1
+            return
+        if not self._stats.add(event):
+            self.skipped["duplicate"] += 1
+            return
+        self._clock.observe(event.timestamp)
+        self._waiting.append(event)
+
+    def publish_edits(self) -> None:
+        if self._waiting:
+            edits = [asdict(event) for event in self._waiting]
+            self._recent.extend(self._waiting)
+            self._waiting = []
+            self._broadcaster.send({"type": "edits", "edits": edits})
+
+    def publish_status(self) -> None:
+        """Send the status only when it has changed."""
+        status = self._status_message()
+        if status != self._last_status:
+            self._last_status = status
+            self._broadcaster.send(status)
+
+    def restart(self) -> None:
+        """Forget everything, and tell browsers to do the same."""
+        self._stats.clear()
+        self._clock.reset()
+        self._waiting = []
+        self._recent.clear()
+        self._broadcaster.send(self.snapshot())
+
+    def snapshot(self) -> dict:
+        """Everything a newly connected browser needs. Edits are oldest first."""
+        return {
+            "type": "snapshot",
+            "edits": [asdict(event) for event in self._recent],
+            "stats": self._stats_message(),
+            "status": self._status_message(),
+        }
+
+    def _stats_message(self) -> dict:
+        now = self._clock.now()
+        return {
+            "type": "stats",
+            "edits_per_minute": 0 if now is None else self._stats.edits_per_minute(now),
+            "top_pages": []
+            if now is None
+            else [asdict(page) for page in self._stats.top_pages(now)],
+        }
+
+    def _status_message(self) -> dict:
+        return {
+            "type": "status",
+            "mode": self._source.mode,
+            "connected": self._source.connected,
+        }

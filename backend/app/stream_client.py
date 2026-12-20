@@ -1,23 +1,16 @@
-"""WikiPulse starter: reads the Wikimedia recent-change stream and forwards edits to browsers.
-
-Run:
-    cd backend
-    uvicorn app.stream_client:app --reload
-"""
+"""Where events come from: the live Wikimedia stream, or a recording of it."""
 
 import asyncio
-import json
 import logging
 import random
+import time
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
-from app.config import Settings
 from app.events import SkipEvent, parse_event
 
 STREAM_URL = "https://stream.wikimedia.org/v2/stream/recentchange"
@@ -30,8 +23,13 @@ logger = logging.getLogger(__name__)
 
 Sleep = Callable[[float], Awaitable[None]]
 
+
 class EventSource(ABC):
     """Somewhere raw event lines come from. The rest of the app does not care which one."""
+
+    mode: str
+    speed: float = 1.0
+    connected: bool = False
 
     @abstractmethod
     def lines(self) -> AsyncIterator[str]:
@@ -41,26 +39,38 @@ class EventSource(ABC):
 class ReplaySource(EventSource):
     """Plays a recorded file once, with the same gaps between edits as the recording."""
 
+    mode = "replay"
+
     def __init__(
         self,
         path: Path,
         speed: float = 1.0,
         sleep: Sleep = asyncio.sleep,
+        monotonic: Callable[[], float] = time.monotonic,
     ):
         self._path = path
-        self._speed = speed
-        self._sleep = sleep  # tests pass in a fake, so they do not have to wait
+        self.speed = speed
+        self._sleep = sleep  # tests pass in fakes, so they do not have to wait
+        self._monotonic = monotonic
 
     async def lines(self) -> AsyncIterator[str]:
-        latest = None  # time of the newest edit played so far
-        with self._path.open(encoding="utf-8") as file:
-            for line in file:
-                timestamp = self._edit_time(line)
-                if timestamp is not None:
-                    if latest is not None and timestamp > latest:
-                        await self._sleep((timestamp - latest) / self._speed)
-                    latest = timestamp if latest is None else max(latest, timestamp)
-                yield line
+        started = self._monotonic()
+        first = latest = None  # times of the first edit, and of the newest so far
+        self.connected = True
+        try:
+            with self._path.open(encoding="utf-8") as file:
+                for line in file:
+                    timestamp = self._edit_time(line)
+                    if first is None:
+                        first = latest = timestamp
+                    elif timestamp is not None and timestamp > latest:
+                        latest = timestamp
+                        # Work from the start time, so small delays do not add up.
+                        due = started + (latest - first) / self.speed
+                        await self._sleep(max(0, due - self._monotonic()))
+                    yield line
+        finally:
+            self.connected = False
 
     @staticmethod
     def _edit_time(line: str) -> float | None:
@@ -120,6 +130,8 @@ class SseParser:
 class LiveSource(EventSource):
     """Reads Wikimedia's live stream, and reconnects whenever the connection is lost."""
 
+    mode = "live"
+
     def __init__(
         self,
         contact: str,
@@ -161,48 +173,16 @@ class LiveSource(EventSource):
         async with client.stream("GET", STREAM_URL, headers=headers) as response:
             response.raise_for_status()
             parser = SseParser()
-            async for chunk in response.aiter_bytes():
-                for message in parser.feed(chunk):
-                    self._last_event_id = message.id or self._last_event_id
-                    yield message.data
+            self.connected = True
+            try:
+                async for chunk in response.aiter_bytes():
+                    for message in parser.feed(chunk):
+                        self._last_event_id = message.id or self._last_event_id
+                        yield message.data
+            finally:
+                self.connected = False
 
     @staticmethod
     def _retry_delay(failures: int) -> float:
         """Double the wait each time, with randomness so many clients do not retry together."""
         return min(2**failures, MAX_RETRY_DELAY) * random.uniform(0.5, 1)
-
-
-app = FastAPI()
-clients: set[WebSocket] = set()
-
-
-async def read_stream():
-    source = LiveSource(contact=Settings.from_env().contact)
-    async for line in source.lines():
-        try:
-            event = json.loads(line)
-            for ws in list(clients):
-                await ws.send_json(event)
-        except:
-            pass
-
-
-@app.on_event("startup")
-async def start_reader():
-    asyncio.create_task(read_stream())
-
-
-@app.get("/health")
-async def health():
-    return {"status": "ok", "clients": len(clients)}
-
-
-@app.websocket("/ws")
-async def websocket_endpoint(ws: WebSocket):
-    await ws.accept()
-    clients.add(ws)
-    try:
-        while True:
-            await ws.receive_text()
-    except WebSocketDisconnect:
-        clients.discard(ws)

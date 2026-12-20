@@ -1,0 +1,90 @@
+"""The web app. Run it from the backend folder:
+
+    uvicorn app.main:app --timeout-graceful-shutdown 3
+
+Without the time limit, one stuck browser can stop the server from shutting down.
+"""
+
+import asyncio
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+
+from app.broadcast import Broadcaster, Subscriber
+from app.config import SAMPLE_FILE, Settings
+from app.pipeline import Pipeline, StreamClock
+from app.stats import RollingStats
+from app.stream_client import EventSource, LiveSource, ReplaySource
+
+logger = logging.getLogger(__name__)
+
+
+def create_source(settings: Settings) -> EventSource:
+    if settings.stream_mode == "replay":
+        return ReplaySource(SAMPLE_FILE, settings.replay_speed)
+    return LiveSource(settings.contact)
+
+
+def create_app(source: EventSource) -> FastAPI:
+    broadcaster = Broadcaster()
+    pipeline = Pipeline(source, RollingStats(), StreamClock(source.speed), broadcaster)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        # Keep the task, so it can be stopped when the app shuts down.
+        task = asyncio.create_task(pipeline.run())
+        yield
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    app = FastAPI(title="WikiPulse", lifespan=lifespan)
+
+    @app.get("/health")
+    async def health() -> dict:
+        return {"status": "ok", "clients": len(broadcaster)}
+
+    @app.websocket("/ws")
+    async def websocket_endpoint(ws: WebSocket) -> None:
+        await ws.accept()
+        subscriber = broadcaster.connect(first_message=pipeline.snapshot())
+        try:
+            await serve_browser(ws, subscriber)
+        finally:
+            broadcaster.disconnect(subscriber)
+
+    return app
+
+
+async def serve_browser(ws: WebSocket, subscriber: Subscriber) -> None:
+    """Send messages until the browser leaves or falls too far behind."""
+    tasks = [
+        asyncio.create_task(send_messages(ws, subscriber)),
+        asyncio.create_task(wait_until_closed(ws)),
+        # Separate, because a stuck browser can leave send_messages waiting forever.
+        asyncio.create_task(subscriber.too_slow.wait()),
+    ]
+    try:
+        await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for task in tasks:
+            task.cancel()
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+    for result in results:
+        if isinstance(result, Exception) and not isinstance(result, WebSocketDisconnect):
+            logger.error("Browser connection failed", exc_info=result)
+
+
+async def send_messages(ws: WebSocket, subscriber: Subscriber) -> None:
+    while True:
+        await ws.send_text(await subscriber.next_message())
+
+
+async def wait_until_closed(ws: WebSocket) -> None:
+    # Browsers have nothing to tell us yet, so ignore anything they send.
+    while (await ws.receive())["type"] != "websocket.disconnect":
+        pass
+
+
+app = create_app(create_source(Settings.from_env()))
