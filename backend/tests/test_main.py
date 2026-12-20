@@ -27,6 +27,17 @@ class OneEditSource(EventSource):
             self.stopped = True
 
 
+class CrashingSource(EventSource):
+    """Stands in for a bug in our own code."""
+
+    mode = "live"
+
+    async def lines(self):
+        self.connected = True
+        yield ""
+        raise RuntimeError("bug")
+
+
 def receive_until(ws, wanted) -> dict:
     """Read messages until one matches. There are only a few types, so this ends quickly."""
     for _ in range(20):
@@ -68,3 +79,14 @@ def test_shutdown_stops_the_source():
     with TestClient(create_app(source)):
         pass
     assert source.stopped
+
+
+def test_a_crash_is_reported_to_health_and_to_browsers():
+    with TestClient(create_app(CrashingSource())) as client:
+        for _ in range(50):
+            response = client.get("/health")
+            if response.status_code == 503:
+                break
+        assert response.json()["status"] == "stopped"
+        with client.websocket_connect("/ws") as ws:
+            assert ws.receive_json()["status"]["connected"] is False

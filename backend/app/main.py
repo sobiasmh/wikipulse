@@ -10,7 +10,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Response, WebSocket, WebSocketDisconnect
 
 from app.broadcast import Broadcaster, Subscriber
 from app.config import SAMPLE_FILE, Settings
@@ -42,8 +42,11 @@ def create_app(source: EventSource) -> FastAPI:
     app = FastAPI(title="WikiPulse", lifespan=lifespan)
 
     @app.get("/health")
-    async def health() -> dict:
-        return {"status": "ok", "clients": len(broadcaster)}
+    async def health(response: Response) -> dict:
+        report = pipeline.health()
+        if report["status"] == "stopped":
+            response.status_code = 503  # tells monitoring tools to restart the app
+        return {**report, "clients": len(broadcaster)}
 
     @app.websocket("/ws")
     async def websocket_endpoint(ws: WebSocket) -> None:
@@ -70,10 +73,12 @@ async def serve_browser(ws: WebSocket, subscriber: Subscriber) -> None:
     finally:
         for task in tasks:
             task.cancel()
-        results = await asyncio.gather(*tasks, return_exceptions=True)
-    for result in results:
-        if isinstance(result, Exception) and not isinstance(result, WebSocketDisconnect):
-            logger.error("Browser connection failed", exc_info=result)
+        # Not gather(): if we are cancelled here, it hides who cancelled us.
+        await asyncio.wait(tasks)
+    for task in tasks:
+        error = None if task.cancelled() else task.exception()
+        if error is not None and not isinstance(error, WebSocketDisconnect):
+            logger.error("Browser connection failed", exc_info=error)
 
 
 async def send_messages(ws: WebSocket, subscriber: Subscriber) -> None:

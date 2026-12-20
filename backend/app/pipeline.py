@@ -7,6 +7,7 @@ import time
 from collections import Counter, deque
 from collections.abc import Callable
 from dataclasses import asdict
+from datetime import UTC, datetime
 
 from app.broadcast import Broadcaster
 from app.events import Event, SkipEvent, parse_event
@@ -67,15 +68,21 @@ class Pipeline:
         stats: RollingStats,
         clock: StreamClock,
         broadcaster: Broadcaster,
+        monotonic: Callable[[], float] = time.monotonic,
     ):
         self._source = source
         self._stats = stats
         self._clock = clock
         self._broadcaster = broadcaster
+        self._monotonic = monotonic
         self._waiting: list[Event] = []  # edits not sent to browsers yet
         self._recent: deque[Event] = deque(maxlen=SNAPSHOT_EDITS)  # edits already sent
         self._last_status: dict | None = None
-        self.skipped: Counter[str] = Counter()  # reason -> how many
+        self._accepted = 0
+        self._skipped: Counter[str] = Counter()  # reason -> how many
+        self._last_edit_time: float | None = None  # when it happened
+        self._last_accepted_at: float | None = None  # when it reached us
+        self._crashed = False
 
     async def run(self) -> None:
         """Read and publish until cancelled."""
@@ -85,6 +92,8 @@ class Pipeline:
                 tasks.create_task(self._publish())
         except Exception:
             logger.exception("The pipeline stopped because of a bug")
+            self._crashed = True
+            self.publish_status()  # so dashboards do not just freeze
             raise
 
     async def _read(self) -> None:
@@ -107,11 +116,14 @@ class Pipeline:
         try:
             event = parse_event(line)
         except SkipEvent as skipped:
-            self.skipped[skipped.reason] += 1
+            self._skipped[skipped.reason] += 1
             return
         if not self._stats.add(event):
-            self.skipped["duplicate"] += 1
+            self._skipped["duplicate"] += 1
             return
+        self._accepted += 1
+        self._last_edit_time = event.timestamp
+        self._last_accepted_at = self._monotonic()
         self._clock.observe(event.timestamp)
         self._waiting.append(event)
 
@@ -146,6 +158,32 @@ class Pipeline:
             "status": self._status_message(),
         }
 
+    def health(self) -> dict:
+        happened, received = self._last_edit_time, self._last_accepted_at
+        if self._crashed:
+            status = "stopped"  # only a restart will help
+        elif self._source.connected:
+            status = "ok"
+        else:
+            status = "degraded"  # the source reconnects by itself
+        return {
+            "status": status,
+            "mode": self._source.mode,
+            "connected": self._connected,
+            "last_event_time": None
+            if happened is None
+            else datetime.fromtimestamp(happened, UTC).isoformat(),
+            "seconds_since_last_event": None
+            if received is None
+            else round(self._monotonic() - received, 1),
+            "accepted": self._accepted,
+            "skipped": dict(self._skipped),
+        }
+
+    @property
+    def _connected(self) -> bool:
+        return self._source.connected and not self._crashed
+
     def _stats_message(self) -> dict:
         now = self._clock.now()
         return {
@@ -160,5 +198,5 @@ class Pipeline:
         return {
             "type": "status",
             "mode": self._source.mode,
-            "connected": self._source.connected,
+            "connected": self._connected,
         }

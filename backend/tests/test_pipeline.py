@@ -38,7 +38,10 @@ def make_line(id: int, timestamp: float = 1000) -> str:
 
 def make_pipeline() -> tuple[Pipeline, RecordingBroadcaster, FakeSource]:
     source, broadcaster = FakeSource(), RecordingBroadcaster()
-    pipeline = Pipeline(source, RollingStats(), StreamClock(monotonic=FakeTime()), broadcaster)
+    time = FakeTime()
+    pipeline = Pipeline(
+        source, RollingStats(), StreamClock(monotonic=time), broadcaster, monotonic=time
+    )
     return pipeline, broadcaster, source
 
 
@@ -110,7 +113,9 @@ def test_bad_lines_and_duplicates_are_counted_not_sent():
     pipeline.publish_edits()
 
     assert ids(broadcaster.messages[0]) == ["enwiki:1"]
-    assert pipeline.skipped == {"duplicate": 1, "malformed": 1}
+    health = pipeline.health()
+    assert health["accepted"] == 1
+    assert health["skipped"] == {"duplicate": 1, "malformed": 1}
 
 
 def test_snapshot_has_only_edits_that_were_already_sent():
@@ -159,3 +164,33 @@ def test_restart_clears_everything_so_the_recording_can_play_again():
     pipeline.handle_line(make_line(1))  # not a duplicate any more
     pipeline.publish_edits()
     assert ids(broadcaster.messages[-1]) == ["enwiki:1"]
+
+
+def test_health_before_the_first_edit():
+    pipeline, _, _ = make_pipeline()
+    assert pipeline.health() == {
+        "status": "degraded",
+        "mode": "replay",
+        "connected": False,
+        "last_event_time": None,
+        "seconds_since_last_event": None,
+        "accepted": 0,
+        "skipped": {},
+    }
+
+
+def test_health_shows_the_last_edit_and_how_long_ago_it_came():
+    source, time = FakeSource(), FakeTime()
+    pipeline = Pipeline(
+        source, RollingStats(), StreamClock(monotonic=time), RecordingBroadcaster(), monotonic=time
+    )
+    source.connected = True
+    pipeline.handle_line(make_line(1, timestamp=1794995990))
+    time.seconds = 20  # the stream clock is now ahead of the next edit
+    pipeline.handle_line(make_line(2, timestamp=1794996000))
+    time.seconds = 22.5
+
+    health = pipeline.health()
+    assert health["status"] == "ok"
+    assert health["last_event_time"] == "2026-11-18T10:00:00+00:00"
+    assert health["seconds_since_last_event"] == 2.5
