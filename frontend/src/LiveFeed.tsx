@@ -1,17 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import type { Edit } from './messages'
 
-// WikiPulse starter: shows edits pushed by the back end (stream_client.py) over a WebSocket.
-export default function LiveFeed() {
-  const [edits, setEdits] = useState<any[]>([])
+export default function LiveFeed({ edits }: { edits: Edit[] }) {
   const [wiki, setWiki] = useState('')
-
-  useEffect(() => {
-    const ws = new WebSocket('ws://localhost:8000/ws')
-    ws.onmessage = (message) => {
-      const edit = JSON.parse(message.data)
-      setEdits((previous) => [edit, ...previous])
-    }
-  }, [])
 
   const shown = wiki ? edits.filter((edit) => edit.wiki === wiki) : edits
 
