@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+DEFAULT_CONTACT = "https://github.com/sobiasmh/wikipulse"
 SAMPLE_FILE = Path(__file__).parents[2] / "data" / "sample_events.jsonl"
 
 
@@ -13,6 +14,7 @@ SAMPLE_FILE = Path(__file__).parents[2] / "data" / "sample_events.jsonl"
 class Settings:
     stream_mode: str = "live"  # "live" or "replay"
     replay_speed: float = 1.0  # 5 means five times faster than the recording
+    contact: str = DEFAULT_CONTACT  # sent to Wikimedia, so they can reach the owner
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] = os.environ) -> "Settings":
@@ -29,4 +31,8 @@ class Settings:
         if not 0 < replay_speed < math.inf:
             raise ValueError(f"REPLAY_SPEED must be a number above 0, not {speed_text!r}")
 
-        return cls(stream_mode=stream_mode, replay_speed=replay_speed)
+        contact = env.get("WIKIMEDIA_CONTACT", DEFAULT_CONTACT).strip()
+        if not contact:
+            raise ValueError("WIKIMEDIA_CONTACT must not be empty")
+
+        return cls(stream_mode=stream_mode, replay_speed=replay_speed, contact=contact)

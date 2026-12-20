@@ -8,8 +8,10 @@ def test_defaults():
 
 
 def test_values_are_read():
-    env = {"STREAM_MODE": "replay", "REPLAY_SPEED": "2.5"}
-    assert Settings.from_env(env) == Settings(stream_mode="replay", replay_speed=2.5)
+    env = {"STREAM_MODE": "replay", "REPLAY_SPEED": "2.5", "WIKIMEDIA_CONTACT": "me"}
+    assert Settings.from_env(env) == Settings(
+        stream_mode="replay", replay_speed=2.5, contact="me"
+    )
 
 
 @pytest.mark.parametrize(
@@ -21,6 +23,7 @@ def test_values_are_read():
         ("REPLAY_SPEED", "-1"),
         ("REPLAY_SPEED", "nan"),
         ("REPLAY_SPEED", "inf"),
+        ("WIKIMEDIA_CONTACT", " "),
     ],
 )
 def test_wrong_values_give_a_clear_error(name, value):

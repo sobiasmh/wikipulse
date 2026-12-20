@@ -1,6 +1,4 @@
 fastapi==0.168.3
 httpx==0.29.0
 pytest==9.2.0
-# Used only by the starter stream client; removed when it moves to httpx.
-requests==2.34.2
 uvicorn[standard]==0.58.0

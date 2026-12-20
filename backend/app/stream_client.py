@@ -1,23 +1,34 @@
 """WikiPulse starter: reads the Wikimedia recent-change stream and forwards edits to browsers.
 
 Run:
-    pip install fastapi uvicorn requests
-    uvicorn stream_client:app --reload
+    cd backend
+    uvicorn app.stream_client:app --reload
 """
 
 import asyncio
 import json
+import logging
+import random
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import dataclass
 from pathlib import Path
 
-import requests
+import httpx
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
+from app.config import Settings
 from app.events import SkipEvent, parse_event
 
 STREAM_URL = "https://stream.wikimedia.org/v2/stream/recentchange"
-HEADERS = {"User-Agent": "WikiPulse/0.1 (take-home starter)"}
+
+CONNECT_TIMEOUT = 10  # seconds
+SILENCE_TIMEOUT = 30  # the stream is never quiet this long, so the connection must be dead
+MAX_RETRY_DELAY = 60
+
+logger = logging.getLogger(__name__)
+
+Sleep = Callable[[float], Awaitable[None]]
 
 class EventSource(ABC):
     """Somewhere raw event lines come from. The rest of the app does not care which one."""
@@ -34,7 +45,7 @@ class ReplaySource(EventSource):
         self,
         path: Path,
         speed: float = 1.0,
-        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        sleep: Sleep = asyncio.sleep,
     ):
         self._path = path
         self._speed = speed
@@ -60,22 +71,120 @@ class ReplaySource(EventSource):
             return None
 
 
+@dataclass(frozen=True)
+class SseMessage:
+    data: str
+    id: str | None
+
+
+class SseParser:
+    """Turns the bytes of a Server-Sent Events stream into complete messages.
+
+    A message is some "name: value" lines followed by a blank line. Network chunks
+    can end anywhere, even inside a character, so unfinished lines wait in a buffer.
+    """
+
+    def __init__(self):
+        self._buffer = b""
+        self._data: list[str] = []
+        self._id: str | None = None
+
+    def feed(self, chunk: bytes) -> list[SseMessage]:
+        *lines, self._buffer = (self._buffer + chunk).split(b"\n")
+        messages = []
+        for line in lines:
+            message = self._read_line(line.rstrip(b"\r").decode("utf-8", errors="replace"))
+            if message is not None:
+                messages.append(message)
+        return messages
+
+    def _read_line(self, line: str) -> SseMessage | None:
+        if line == "":
+            return self._finish_message()
+        name, _, value = line.partition(":")  # a comment has an empty name, so it is ignored
+        value = value.removeprefix(" ")
+        if name == "data":
+            self._data.append(value)
+        elif name == "id":
+            self._id = value
+        return None
+
+    def _finish_message(self) -> SseMessage | None:
+        if not self._data:
+            return None
+        message = SseMessage(data="\n".join(self._data), id=self._id)
+        self._data = []
+        return message
+
+
+class LiveSource(EventSource):
+    """Reads Wikimedia's live stream, and reconnects whenever the connection is lost."""
+
+    def __init__(
+        self,
+        contact: str,
+        sleep: Sleep = asyncio.sleep,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ):
+        # Wikimedia refuses clients that do not say how to contact their owner.
+        self._headers = {
+            "User-Agent": f"WikiPulse/0.1 ({contact})",
+            "Accept": "text/event-stream",
+        }
+        self._sleep = sleep
+        self._transport = transport  # tests pass in a fake server
+        self._last_event_id: str | None = None
+
+    async def lines(self) -> AsyncIterator[str]:
+        failures = 0
+        timeout = httpx.Timeout(CONNECT_TIMEOUT, read=SILENCE_TIMEOUT)
+        async with httpx.AsyncClient(
+            headers=self._headers, timeout=timeout, transport=self._transport
+        ) as client:
+            while True:
+                try:
+                    async for data in self._read_connection(client):
+                        failures = 0
+                        yield data
+                    reason = "closed by the server"
+                except httpx.HTTPError as error:
+                    reason = f"{type(error).__name__}: {error}"
+                delay = self._retry_delay(failures)
+                logger.warning("Stream lost (%s). Retrying in %.1f s", reason, delay)
+                await self._sleep(delay)
+                failures += 1
+
+    async def _read_connection(self, client: httpx.AsyncClient) -> AsyncIterator[str]:
+        """Yield events from one connection until it ends or fails."""
+        # Ask Wikimedia to continue from the last event we received.
+        headers = {"Last-Event-ID": self._last_event_id} if self._last_event_id else {}
+        async with client.stream("GET", STREAM_URL, headers=headers) as response:
+            response.raise_for_status()
+            parser = SseParser()
+            async for chunk in response.aiter_bytes():
+                for message in parser.feed(chunk):
+                    self._last_event_id = message.id or self._last_event_id
+                    yield message.data
+
+    @staticmethod
+    def _retry_delay(failures: int) -> float:
+        """Double the wait each time, with randomness so many clients do not retry together."""
+        return min(2**failures, MAX_RETRY_DELAY) * random.uniform(0.5, 1)
+
+
 app = FastAPI()
 clients: set[WebSocket] = set()
 
 
 async def read_stream():
-    response = requests.get(STREAM_URL, headers=HEADERS, stream=True)
-    for line in response.iter_lines():
-        if not line.startswith(b"data:"):
-            continue
+    source = LiveSource(contact=Settings.from_env().contact)
+    async for line in source.lines():
         try:
-            event = json.loads(line[5:])
+            event = json.loads(line)
             for ws in list(clients):
                 await ws.send_json(event)
         except:
             pass
-        await asyncio.sleep(0)
 
 
 @app.on_event("startup")
