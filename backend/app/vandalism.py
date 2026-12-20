@@ -14,6 +14,8 @@ from app.stats import MINUTE
 LARGE_REMOVAL = 5_000  # bytes
 REPEAT_EDITS = 5  # by one person, on one page, in a minute
 REMEMBERED_EDITS = 2_000  # about two minutes of the live stream
+# Wikidata saves every small field as its own edit, so many quick edits are normal there.
+MANY_SMALL_EDITS_WIKIS = {"wikidatawiki"}
 MIN_CAPITALS = 12  # shorter text is often an abbreviation
 
 # Whole words only, so "Scunthorpe" is safe. English only.
@@ -84,6 +86,8 @@ class RapidRepeatEdits(Rule):
         self._recent: deque[tuple[tuple[str, str, str], float]] = deque(maxlen=REMEMBERED_EDITS)
 
     def check(self, event: Event) -> Signal | None:
+        if event.wiki in MANY_SMALL_EDITS_WIKIS:
+            return None
         key = (event.wiki, event.title, event.user)
         self._recent.append((key, event.timestamp))
         edits = sum(
@@ -110,9 +114,20 @@ class VandalismDetector:
     def check(self, event: Event) -> list[Signal]:
         if event.bot:  # bots make big, fast edits as part of their job
             return []
+        if _is_own_page(event):  # people often clear or rewrite their own page
+            return []
         signals = [rule.check(event) for rule in self._rules]
         return [signal for signal in signals if signal is not None]
 
     def clear(self) -> None:
         for rule in self._rules:
             rule.clear()
+
+
+def _is_own_page(event: Event) -> bool:
+    """True for pages like "User:Ana" or "User:Ana/Draft" edited by Ana.
+
+    Each language has its own word for "User", so compare only the part after the colon.
+    """
+    _, _, page = event.title.partition(":")
+    return page.split("/")[0] == event.user

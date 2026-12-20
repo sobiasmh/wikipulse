@@ -113,6 +113,24 @@ def test_repeat_edits_must_share_page_and_person(field):
     assert count_flags([make_event(**{field: str(i)}) for i in range(5)]) == 0
 
 
+def test_repeat_edits_are_normal_on_wikidata():
+    assert count_flags([make_event(wiki="wikidatawiki") for _ in range(5)]) == 0
+
+
+def test_other_rules_still_apply_on_wikidata():
+    assert check(wiki="wikidatawiki", size_change=-300, new_size=0) != []
+
+
+@pytest.mark.parametrize("title", ["User:Ana", "User:Ana/Draft", "Benutzer:Ana/Las Fierbinți"])
+def test_own_user_page_is_skipped(title):
+    assert check(title=title, user="Ana", size_change=-9_000, new_size=0) == []
+
+
+@pytest.mark.parametrize("title", ["User:Ana", "User:Bobby", "Bob"])
+def test_other_pages_are_still_checked(title):
+    assert check(title=title, user="Bob", size_change=-9_000, new_size=0) != []
+
+
 def test_clear_forgets_earlier_edits():
     detector = VandalismDetector()
     for _ in range(4):
