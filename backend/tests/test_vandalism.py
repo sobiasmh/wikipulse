@@ -22,6 +22,7 @@ def make_event(**changes) -> Event:
         "size_change": 10,
         "new_size": 9_000,
         "url": None,
+        "is_article": True,
     }
     return Event(**(fields | changes))
 

@@ -168,12 +168,16 @@ class Pipeline:
                 "type": "stats",
                 "edits_per_minute": 0,
                 "top_pages": [],
+                "top_articles": [],
                 "warming_up": True,
             }
         return {
             "type": "stats",
             "edits_per_minute": self._stats.edits_per_minute(now),
             "top_pages": [asdict(page) for page in self._stats.top_pages(now)],
+            "top_articles": [
+                asdict(page) for page in self._stats.top_pages(now, articles_only=True)
+            ],
             # With less than a minute of data, edits per minute looks too low.
             "warming_up": now - self._started_at < MINUTE,
         }

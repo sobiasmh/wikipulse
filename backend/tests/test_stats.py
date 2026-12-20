@@ -9,20 +9,22 @@ SAMPLE_FILE = Path(__file__).parents[2] / "data" / "sample_events.jsonl"
 NOW = 1_000_000.0
 
 
-def make_event(id: str, seconds_ago: float = 0, title="Mars", wiki="enwiki", bot=False) -> Event:
-    return Event(
-        id=id,
-        type="edit",
-        wiki=wiki,
-        title=title,
-        user="ExampleEditor",
-        comment="",
-        bot=bot,
-        timestamp=NOW - seconds_ago,
-        size_change=0,
-        new_size=100,
-        url=None,
-    )
+def make_event(id: str, seconds_ago: float = 0, title="Mars", wiki="enwiki", bot=False, **extra) -> Event:
+    fields = {
+        "id": id,
+        "type": "edit",
+        "wiki": wiki,
+        "title": title,
+        "user": "ExampleEditor",
+        "comment": "",
+        "bot": bot,
+        "timestamp": NOW - seconds_ago,
+        "size_change": 0,
+        "new_size": 100,
+        "url": None,
+        "is_article": True,
+    }
+    return Event(**(fields | extra))
 
 
 def test_no_events():
@@ -36,6 +38,24 @@ def test_duplicate_is_rejected_and_counted_once():
     assert stats.add(make_event("a")) is True
     assert stats.add(make_event("a")) is False
     assert stats.edits_per_minute(NOW) == 1
+
+
+def test_top_pages_can_be_limited_to_articles():
+    stats = RollingStats()
+    stats.add(make_event("a", title="Q42", wiki="wikidatawiki", is_article=False))
+    stats.add(make_event("b", title="Q42", wiki="wikidatawiki", is_article=False))
+    stats.add(make_event("c"))
+    assert [page.title for page in stats.top_pages(NOW)] == ["Q42", "Mars"]
+    assert [page.title for page in stats.top_pages(NOW, articles_only=True)] == ["Mars"]
+
+
+def test_other_pages_do_not_use_up_places_in_the_article_list():
+    stats = RollingStats()
+    for number in range(20):
+        title = f"A{number}"
+        stats.add(make_event(title, title=title, is_article=False))
+    stats.add(make_event("b"))
+    assert [page.title for page in stats.top_pages(NOW, articles_only=True)] == ["Mars"]
 
 
 def test_only_the_most_recent_ids_are_remembered():

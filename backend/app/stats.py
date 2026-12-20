@@ -43,10 +43,11 @@ class RollingStats:
     def edits_per_minute(self, now: float) -> int:
         return len(self._events_in_last(MINUTE, now))
 
-    def top_pages(self, now: float) -> list[PageCount]:
+    def top_pages(self, now: float, articles_only: bool = False) -> list[PageCount]:
         counts = Counter(
             (event.wiki, event.title)
             for event in self._events_in_last(TOP_PAGES_WINDOW, now)
+            if event.is_article or not articles_only
         )
         # Most edits first. Ties go by wiki then title, so rows do not jump around.
         ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))

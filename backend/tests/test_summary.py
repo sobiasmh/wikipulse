@@ -64,9 +64,11 @@ class Setup:
         self.seconds = SUMMARY_INTERVAL
         self.add_edit("a")
 
-    def add_edit(self, id: str, title: str = "Mars") -> None:
+    def add_edit(self, id: str, title: str = "Mars", is_article: bool = True) -> None:
         time = 1000 + self.seconds
-        self.stats.add(Event(id, "edit", "enwiki", title, "Ana", "", False, time, 0, 100, None))
+        self.stats.add(
+            Event(id, "edit", "enwiki", title, "Ana", "", False, time, 0, 100, None, is_article)
+        )
         self.clock.observe(time)
 
     def update(self) -> None:
@@ -89,12 +91,13 @@ def test_summary_is_sent_to_browsers():
 
 def test_only_compact_statistics_are_sent_to_the_ai():
     setup = Setup()
+    setup.add_edit("b", "User:Ana", is_article=False)  # counted, but not named
     setup.update()
     instructions, data = setup.ai.asked[0]
     assert instructions == INSTRUCTIONS
     assert json.loads(data) == {
-        "edits_last_minute": 1,
-        "top_pages_last_5_minutes": [{"wiki": "enwiki", "title": "Mars", "edits": 1}],
+        "edits_last_minute": 2,
+        "top_articles_last_5_minutes": [{"wiki": "enwiki", "title": "Mars", "edits": 1}],
     }
 
 
@@ -105,7 +108,7 @@ def test_untrusted_title_stays_out_of_the_instructions():
     setup.update()
     instructions, data = setup.ai.asked[0]
     assert title not in instructions
-    assert title in [page["title"] for page in json.loads(data)["top_pages_last_5_minutes"]]
+    assert title in [page["title"] for page in json.loads(data)["top_articles_last_5_minutes"]]
 
 
 def test_not_asked_again_until_the_interval_has_passed():

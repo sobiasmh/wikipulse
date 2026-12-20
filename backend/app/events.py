@@ -30,6 +30,7 @@ class Event:
     size_change: int | None  # in bytes; None means unknown, which is not the same as 0
     new_size: int | None  # the page's size after the edit; 0 means it was left empty
     url: str | None
+    is_article: bool  # a Wikipedia article, not a talk page, user page, file or Wikidata item
 
 
 def parse_event(line: str) -> Event:
@@ -68,6 +69,7 @@ def parse_event(line: str) -> Event:
         size_change=_size_change(raw, event_type),
         new_size=_new_size(raw),
         url=_safe_url(raw.get("title_url")),
+        is_article=_is_article(raw),
     )
 
 
@@ -116,6 +118,13 @@ def _size_change(raw: dict, event_type: str) -> int | None:
 def _new_size(raw: dict) -> int | None:
     new = _dict(raw.get("length")).get("new")
     return new if _is_number(new) else None
+
+
+def _is_article(raw: dict) -> bool:
+    # Namespace 0 holds a wiki's main content. On Wikipedia, that means articles.
+    namespace = raw.get("namespace")
+    is_main_content = _is_number(namespace) and namespace == 0
+    return is_main_content and _text(raw.get("server_name")).endswith(".wikipedia.org")
 
 
 def _safe_url(value: object) -> str | None:

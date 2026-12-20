@@ -139,6 +139,7 @@ def test_snapshot_has_only_edits_that_were_already_sent():
     assert ids(snapshot) == ["enwiki:1"]
     assert snapshot["stats"]["edits_per_minute"] == 2
     assert snapshot["stats"]["top_pages"] == [{"wiki": "enwiki", "title": "Mars", "edits": 2}]
+    assert snapshot["stats"]["top_articles"] == []  # these lines do not say it is an article
 
 
 def test_snapshot_is_limited_to_the_latest_200_edits():

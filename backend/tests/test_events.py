@@ -26,6 +26,8 @@ def make_line(remove=(), **changes) -> str:
         "user": "ExampleEditor",
         "bot": False,
         "wiki": "enwiki",
+        "server_name": "en.wikipedia.org",
+        "namespace": 0,
         "length": {"old": 100, "new": 80},
     }
     raw.update(changes)
@@ -52,6 +54,7 @@ def test_normal_edit():
     assert event.timestamp == 1794996000
     assert event.size_change == -20
     assert event.new_size == 80
+    assert event.is_article is True
     assert event.url == "https://en.wikipedia.org/wiki/Mars"
 
 
@@ -83,6 +86,22 @@ def test_optional_fields_get_safe_defaults():
     assert event.size_change is None
     assert event.new_size is None
     assert event.url is None
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"namespace": 2},  # a user page
+        {"namespace": None},
+        {"namespace": False},
+        {"server_name": "www.wikidata.org"},
+        {"server_name": "commons.wikimedia.org"},
+        {"server_name": "fakewikipedia.org"},
+        {"server_name": None},
+    ],
+)
+def test_other_pages_are_not_articles(changes):
+    assert parse_event(make_line(**changes)).is_article is False
 
 
 def test_new_page_without_an_old_length_counts_from_zero():
