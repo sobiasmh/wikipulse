@@ -1,12 +1,10 @@
 import type { Edit } from './models'
 
-/** Keep the edits whose wiki contains the text, so "en" finds "enwiki". No text keeps all. */
-export function filterEdits(edits: Edit[], wiki: string): Edit[] {
-  const wanted = wiki.trim().toLowerCase()
-  return wanted ? edits.filter((edit) => edit.wiki.toLowerCase().includes(wanted)) : edits
+export interface FeedFilter {
+  wiki: string // empty means all wikis
+  hideBots: boolean
 }
 
-/** The different wikis in these edits, in alphabetical order. */
-export function listWikis(edits: Edit[]): string[] {
-  return [...new Set(edits.map((edit) => edit.wiki))].sort()
+export function filterEdits(edits: Edit[], { wiki, hideBots }: FeedFilter): Edit[] {
+  return edits.filter((edit) => (!wiki || edit.wiki === wiki) && !(hideBots && edit.isBot))
 }

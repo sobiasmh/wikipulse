@@ -22,6 +22,7 @@ export interface PageCount {
 export interface PulseStats {
   editsPerMinute: number
   topPages: PageCount[]
+  topArticles: PageCount[] // only Wikipedia articles
   isWarmingUp: boolean // less than a minute of data, so editsPerMinute is too low
 }
 

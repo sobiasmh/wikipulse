@@ -34,7 +34,7 @@ const summary: Summary = { text: 'Busy.', dataTime: null, isAvailable: true, isS
 const snapshot: PulseUpdate = {
   type: 'snapshot',
   edits: makeEdits('a', 'b'),
-  stats: { editsPerMinute: 2, topPages: [], isWarmingUp: false },
+  stats: { editsPerMinute: 2, topPages: [], topArticles: [], isWarmingUp: false },
   status: { mode: 'live', connected: true },
   summary,
   flags: [makeFlag('a'), makeFlag('b')],
@@ -56,6 +56,14 @@ describe('applyUpdate', () => {
     expect(ids(state.edits)).toEqual(['b', 'a'])
   })
 
+  it('collects each wiki once, in alphabetical order', () => {
+    const from = (wiki: string): Edit => ({ ...makeEdits('x')[0], wiki })
+    const before = applyUpdate(emptyState, { type: 'edits', edits: [from('frwiki'), from('dewiki')] })
+    expect(before.wikis).toEqual(['dewiki', 'frwiki'])
+    const after = applyUpdate(before, { type: 'edits', edits: [from('dewiki'), from('enwiki')] })
+    expect(after.wikis).toEqual(['dewiki', 'enwiki', 'frwiki'])
+  })
+
   it('keeps only the latest edits', () => {
     const many = makeEdits(...Array.from({ length: MAX_EDITS + 50 }, (_, n) => String(n)))
     const state = applyUpdate(emptyState, { type: 'edits', edits: many })
@@ -65,7 +73,7 @@ describe('applyUpdate', () => {
 
   it('records the trend, but not while warming up, and starts again on a snapshot', () => {
     const add = (state: typeof emptyState, editsPerMinute: number, isWarmingUp = false) =>
-      applyUpdate(state, { type: 'stats', stats: { editsPerMinute, topPages: [], isWarmingUp } })
+      applyUpdate(state, { type: 'stats', stats: { editsPerMinute, topPages: [], topArticles: [], isWarmingUp } })
 
     let state = add(add(add(emptyState, 1, true), 10), 20)
     expect(state.trend).toEqual([10, 20])
@@ -104,7 +112,7 @@ describe('applyUpdate', () => {
   it('updates stats and status without touching the edits', () => {
     const before = applyUpdate(emptyState, snapshot)
     const after = applyUpdate(
-      applyUpdate(before, { type: 'stats', stats: { editsPerMinute: 9, topPages: [], isWarmingUp: false } }),
+      applyUpdate(before, { type: 'stats', stats: { editsPerMinute: 9, topPages: [], topArticles: [], isWarmingUp: false } }),
       { type: 'status', status: { mode: 'live', connected: false } },
     )
     expect(after.stats?.editsPerMinute).toBe(9)

@@ -1,15 +1,18 @@
 import { memo } from 'react'
 import { describeVerdict } from '../../domain/describeVerdict'
 import type { Flag } from '../../domain/models'
-import { formatTime } from '../format'
 import EditComment from './EditComment'
+import EditDetails from './EditDetails'
 import EditTitle from './EditTitle'
+import Icon from './Icon'
 
 function VandalismPanel({ flags }: { flags: Flag[] }) {
   const active = flags.filter((flag) => flag.isActive)
   return (
     <section className="panel vandalism" aria-labelledby="vandalism-title">
-      <h2 id="vandalism-title">Possible vandalism</h2>
+      <h2 id="vandalism-title">
+        <Icon name="shield" /> Possible vandalism
+      </h2>
       <p className="hint">
         All wikis. Hints only: we see an edit’s size and comment, not the changed text.
       </p>
@@ -24,21 +27,18 @@ function VandalismPanel({ flags }: { flags: Flag[] }) {
 }
 
 function FlagItem({ flag }: { flag: Flag }) {
-  const { edit, ruleReasons, isStrong } = flag
   return (
     <li className="flag">
-      <EditTitle edit={edit} />
-      <p className="flag-reason">
-        <span aria-hidden="true">⚠</span> {ruleReasons.join('. ')}
+      <EditTitle edit={flag.edit} />
+      <p className="warning">
+        <Icon name="warning" /> <strong>{flag.isStrong ? 'Strong sign.' : 'Weak sign.'}</strong>{' '}
+        {flag.ruleReasons.join('. ')}.
       </p>
-      <p className="edit-details">
-        <span className="badge">{isStrong ? 'Strong sign' : 'Weak sign'}</span>
-        <span className="wiki-tag">{edit.wiki}</span>
-        <bdi>{edit.user}</bdi>
-        <time dateTime={edit.happenedAt.toISOString()}>{formatTime(edit.happenedAt)}</time>
+      <EditDetails edit={flag.edit} />
+      <EditComment comment={flag.edit.comment} />
+      <p className="ai-opinion">
+        <Icon name="sparkle" /> {describeVerdict(flag)}
       </p>
-      <EditComment comment={edit.comment} />
-      <p className="ai-opinion">{describeVerdict(flag)}</p>
     </li>
   )
 }

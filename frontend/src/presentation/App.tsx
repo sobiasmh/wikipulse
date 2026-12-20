@@ -9,7 +9,7 @@ import { usePulse } from './hooks/usePulse'
 import './styles.css'
 
 export default function App() {
-  const { edits, stats, status, trend, summary, flags, connection } = usePulse()
+  const { edits, wikis, stats, status, trend, summary, flags, connection } = usePulse()
   // Without our own connection, the numbers on screen stop changing.
   const isStale = connection === 'reconnecting'
 
@@ -23,13 +23,15 @@ export default function App() {
         </div>
         <StatusBadge connection={connection} stream={status} />
       </header>
-      <SummaryCard summary={summary} />
-      <div className={isStale ? 'numbers stale' : 'numbers'}>
+      <div className="overview">
+        <SummaryCard summary={summary} />
         <EditsPerMinute stats={stats} trend={trend} isStale={isStale} />
-        <TopPages pages={stats?.topPages ?? []} isStale={isStale} />
       </div>
-      <VandalismPanel flags={flags} />
-      <LiveFeed edits={edits} flags={flags} />
+      <div className="lists">
+        <TopPages stats={stats} isStale={isStale} />
+        <VandalismPanel flags={flags} />
+        <LiveFeed edits={edits} wikis={wikis} flags={flags} />
+      </div>
     </main>
   )
 }

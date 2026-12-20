@@ -10,6 +10,7 @@ export const MAX_FLAGS = 50
 
 export interface PulseState {
   edits: Edit[] // newest first
+  wikis: string[] // every wiki seen so far, in alphabetical order
   stats: PulseStats | null // null until the first update arrives
   status: StreamStatus | null
   trend: number[] // edits per minute, once a second, oldest first
@@ -19,6 +20,7 @@ export interface PulseState {
 
 export const emptyState: PulseState = {
   edits: [],
+  wikis: [],
   stats: null,
   status: null,
   trend: [],
@@ -33,6 +35,7 @@ export function applyUpdate(state: PulseState, update: PulseUpdate): PulseState 
       // Replace everything, so nothing is shown twice after reconnecting.
       return {
         edits: newestFirst(update.edits),
+        wikis: addWikis(state.wikis, update.edits),
         stats: update.stats,
         status: update.status,
         trend: addToTrend([], update.stats),
@@ -40,7 +43,11 @@ export function applyUpdate(state: PulseState, update: PulseUpdate): PulseState 
         flags: update.flags.toReversed(),
       }
     case 'edits':
-      return { ...state, edits: newestFirst(update.edits, state.edits) }
+      return {
+        ...state,
+        edits: newestFirst(update.edits, state.edits),
+        wikis: addWikis(state.wikis, update.edits),
+      }
     case 'stats':
       return {
         ...state,
@@ -59,6 +66,12 @@ export function applyUpdate(state: PulseState, update: PulseUpdate): PulseState 
 // Warm-up numbers are too low, so they would draw a rise that never happened.
 function addToTrend(trend: number[], stats: PulseStats): number[] {
   return stats.isWarmingUp ? trend : [...trend, stats.editsPerMinute].slice(-MAX_TREND)
+}
+
+// The list only grows, so the wiki menu does not change under someone who is using it.
+function addWikis(wikis: string[], edits: Edit[]): string[] {
+  const added = edits.map((edit) => edit.wiki).filter((wiki) => !wikis.includes(wiki))
+  return added.length === 0 ? wikis : [...new Set([...wikis, ...added])].sort()
 }
 
 // The same flag arrives again when the AI has answered. It keeps its place in the list.

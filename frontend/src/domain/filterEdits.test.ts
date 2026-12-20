@@ -1,26 +1,19 @@
-import { describe, expect, it } from 'vitest'
-import { filterEdits, listWikis } from './filterEdits'
+import { expect, it } from 'vitest'
+import { filterEdits } from './filterEdits'
 import type { Edit } from './models'
 
-const edits = ['enwiki', 'dewiki', 'enwiki', 'commonswiki'].map(
-  (wiki, n) => ({ id: String(n), wiki }) as Edit,
-)
-const ids = (wiki: string) => filterEdits(edits, wiki).map((edit) => edit.id)
+const edits = [
+  { id: 'a', wiki: 'enwiki', isBot: false },
+  { id: 'b', wiki: 'enwiki', isBot: true },
+  { id: 'c', wiki: 'simplewiki', isBot: false },
+] as Edit[]
 
-describe('filterEdits', () => {
-  it.each(['en', 'enwiki', ' ENWIKI '])('finds enwiki from "%s"', (text) => {
-    expect(ids(text)).toEqual(['0', '2'])
-  })
-
-  it.each(['', '   '])('keeps everything when the text is "%s"', (text) => {
-    expect(ids(text)).toHaveLength(4)
-  })
-
-  it('finds nothing for an unknown wiki', () => {
-    expect(ids('klingon')).toEqual([])
-  })
-})
-
-it('lists each wiki once, in alphabetical order', () => {
-  expect(listWikis(edits)).toEqual(['commonswiki', 'dewiki', 'enwiki'])
+it.each([
+  ['', false, ['a', 'b', 'c']],
+  ['', true, ['a', 'c']],
+  ['enwiki', false, ['a', 'b']],
+  ['enwiki', true, ['a']],
+  ['frwiki', false, []],
+])('with wiki "%s" and hideBots %s keeps %j', (wiki, hideBots, expected) => {
+  expect(filterEdits(edits, { wiki, hideBots }).map((edit) => edit.id)).toEqual(expected)
 })

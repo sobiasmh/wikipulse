@@ -26,8 +26,20 @@ const edit = {
   url: 'https://en.wikipedia.org/wiki/Mars',
 }
 const page = { wiki: 'enwiki', title: 'Mars', edits: 3 }
-const statsDto = { type: 'stats', edits_per_minute: 5, top_pages: [page], warming_up: true }
-const stats = { editsPerMinute: 5, topPages: [page], isWarmingUp: true }
+const article = { wiki: 'frwiki', title: 'Vénus', edits: 2 }
+const statsDto = {
+  type: 'stats',
+  edits_per_minute: 5,
+  top_pages: [page],
+  top_articles: [article],
+  warming_up: true,
+}
+const stats = {
+  editsPerMinute: 5,
+  topPages: [page],
+  topArticles: [article],
+  isWarmingUp: true,
+}
 const statusDto = { type: 'status', mode: 'live', connected: true }
 const status = { mode: 'live', connected: true }
 
@@ -121,7 +133,8 @@ describe('parseUpdate', () => {
     '{"type":"surprise"}',
     '{"type":"edits"}',
     '{"type":"edits","edits":[null]}',
-    '{"type":"stats","edits_per_minute":"5","top_pages":[]}',
+    '{"type":"stats","edits_per_minute":"5","top_pages":[],"top_articles":[]}',
+    '{"type":"stats","edits_per_minute":5,"top_pages":[]}',
     '{"type":"snapshot","edits":[]}',
     '{"type":"summary"}',
     '{"type":"flag","flag":{}}',

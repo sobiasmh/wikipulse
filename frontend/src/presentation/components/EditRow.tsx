@@ -1,35 +1,30 @@
 import { memo } from 'react'
-import type { Edit } from '../../domain/models'
-import { formatTime } from '../format'
+import type { Edit, Flag } from '../../domain/models'
+import { formatSizeChange } from '../format'
 import EditComment from './EditComment'
+import EditDetails from './EditDetails'
 import EditTitle from './EditTitle'
-import SizeChange from './SizeChange'
+import Icon from './Icon'
 
 interface Props {
   edit: Edit
-  isFlagged: boolean
+  flag?: Flag // only if it is possible vandalism
 }
 
-function EditRow({ edit, isFlagged }: Props) {
+function EditRow({ edit, flag }: Props) {
   return (
-    <li className={isFlagged ? 'edit-row flagged' : 'edit-row'}>
+    <li className={flag ? 'edit-row flagged' : 'edit-row'}>
       <div className="edit-heading">
         <EditTitle edit={edit} />
-        <SizeChange bytes={edit.sizeChange} />
+        <span className="size">{formatSizeChange(edit.sizeChange)}</span>
       </div>
-      <p className="edit-details">
-        <span className="wiki-tag">{edit.wiki}</span>
-        {isFlagged && (
-          <span className="flag-label">
-            <span aria-hidden="true">⚠</span> Possible vandalism
-          </span>
-        )}
-        {edit.type === 'new' && <span className="badge">New page</span>}
-        {edit.isBot && <span className="badge">Bot</span>}
-        <bdi>{edit.user}</bdi>
-        <time dateTime={edit.happenedAt.toISOString()}>{formatTime(edit.happenedAt)}</time>
-      </p>
+      <EditDetails edit={edit} />
       <EditComment comment={edit.comment} />
+      {flag && (
+        <p className="warning">
+          <Icon name="warning" /> <strong>Possible vandalism.</strong> {flag.ruleReasons.join('. ')}.
+        </p>
+      )}
     </li>
   )
 }

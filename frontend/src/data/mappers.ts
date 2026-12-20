@@ -1,13 +1,22 @@
 import type {
   Edit,
   Flag,
+  PageCount,
   PulseStats,
   PulseUpdate,
   StreamStatus,
   Summary,
   Verdict,
 } from '../domain/models'
-import type { EditDto, FlagDto, MessageDto, StatsDto, StatusDto, SummaryDto } from './dto'
+import type {
+  EditDto,
+  FlagDto,
+  MessageDto,
+  PageCountDto,
+  StatsDto,
+  StatusDto,
+  SummaryDto,
+} from './dto'
 
 /** Turn a raw message into an update, or null if it is broken or of a type we do not know. */
 export function parseUpdate(text: string): PulseUpdate | null {
@@ -64,9 +73,14 @@ function toEdit(dto: EditDto): Edit {
 function toStats(dto: StatsDto): PulseStats {
   return {
     editsPerMinute: dto.edits_per_minute,
-    topPages: dto.top_pages.map(({ wiki, title, edits }) => ({ wiki, title, edits })),
+    topPages: dto.top_pages.map(toPageCount),
+    topArticles: dto.top_articles.map(toPageCount),
     isWarmingUp: dto.warming_up,
   }
+}
+
+function toPageCount({ wiki, title, edits }: PageCountDto): PageCount {
+  return { wiki, title, edits }
 }
 
 function toStatus(dto: StatusDto): StreamStatus {
@@ -136,7 +150,12 @@ function isMessageDto(value: unknown): value is MessageDto {
 }
 
 function isStatsDto(value: unknown): value is StatsDto {
-  return isObject(value) && typeof value.edits_per_minute === 'number' && isList(value.top_pages)
+  return (
+    isObject(value) &&
+    typeof value.edits_per_minute === 'number' &&
+    isList(value.top_pages) &&
+    isList(value.top_articles)
+  )
 }
 
 function isStatusDto(value: unknown): value is StatusDto {
