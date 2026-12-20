@@ -20,6 +20,7 @@ def make_event(id: str, seconds_ago: float = 0, title="Mars", wiki="enwiki", bot
         bot=bot,
         timestamp=NOW - seconds_ago,
         size_change=0,
+        new_size=100,
         url=None,
     )
 

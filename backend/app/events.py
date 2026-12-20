@@ -28,6 +28,7 @@ class Event:
     bot: bool
     timestamp: float  # when the edit happened, in seconds since 1970
     size_change: int | None  # in bytes; None means unknown, which is not the same as 0
+    new_size: int | None  # the page's size after the edit; 0 means it was left empty
     url: str | None
 
 
@@ -65,6 +66,7 @@ def parse_event(line: str) -> Event:
         bot=raw.get("bot") is True,
         timestamp=timestamp,
         size_change=_size_change(raw, event_type),
+        new_size=_new_size(raw),
         url=_safe_url(raw.get("title_url")),
     )
 
@@ -109,6 +111,11 @@ def _size_change(raw: dict, event_type: str) -> int | None:
     if _is_number(old) and _is_number(new):
         return new - old
     return None
+
+
+def _new_size(raw: dict) -> int | None:
+    new = _dict(raw.get("length")).get("new")
+    return new if _is_number(new) else None
 
 
 def _safe_url(value: object) -> str | None:

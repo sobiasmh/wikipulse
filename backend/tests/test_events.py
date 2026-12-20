@@ -51,6 +51,7 @@ def test_normal_edit():
     assert event.bot is False
     assert event.timestamp == 1794996000
     assert event.size_change == -20
+    assert event.new_size == 80
     assert event.url == "https://en.wikipedia.org/wiki/Mars"
 
 
@@ -80,6 +81,7 @@ def test_optional_fields_get_safe_defaults():
     assert event.comment == ""
     assert event.bot is False
     assert event.size_change is None
+    assert event.new_size is None
     assert event.url is None
 
 
