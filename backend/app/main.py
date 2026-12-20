@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Response, WebSocket, WebSocketDisconnect
 
+from app.ai import AiProvider, CallLimiter, FakeProvider, GeminiProvider
 from app.broadcast import Broadcaster, Subscriber
 from app.config import SAMPLE_FILE, Settings
 from app.pipeline import Pipeline, StreamClock
@@ -25,6 +26,13 @@ def create_source(settings: Settings) -> EventSource:
     if settings.stream_mode == "replay":
         return ReplaySource(SAMPLE_FILE, settings.replay_speed)
     return LiveSource(settings.contact)
+
+
+def create_ai(settings: Settings) -> AiProvider:
+    if not settings.gemini_api_key:
+        return FakeProvider([])
+    limiter = CallLimiter(settings.ai_calls_per_minute, settings.ai_calls_per_day)
+    return GeminiProvider(settings.gemini_api_key, settings.gemini_model, limiter)
 
 
 def create_app(source: EventSource) -> FastAPI:

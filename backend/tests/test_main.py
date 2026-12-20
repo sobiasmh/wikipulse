@@ -3,8 +3,9 @@ import json
 
 from fastapi.testclient import TestClient
 
+from app.ai import FakeProvider, GeminiProvider
 from app.config import Settings
-from app.main import create_app, create_source
+from app.main import create_ai, create_app, create_source
 from app.stream_client import EventSource, LiveSource, ReplaySource
 
 
@@ -52,6 +53,11 @@ def test_settings_choose_the_source():
     replay = create_source(Settings(stream_mode="replay", replay_speed=5))
     assert isinstance(replay, ReplaySource)
     assert replay.speed == 5
+
+
+def test_ai_is_fake_without_a_key():
+    assert isinstance(create_ai(Settings()), FakeProvider)
+    assert isinstance(create_ai(Settings(gemini_api_key="test")), GeminiProvider)
 
 
 def test_browser_gets_a_snapshot_then_updates():

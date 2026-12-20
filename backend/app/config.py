@@ -3,10 +3,11 @@
 import math
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 DEFAULT_CONTACT = "https://github.com/sobiasmh/wikipulse"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 SAMPLE_FILE = Path(__file__).parents[2] / "data" / "sample_events.jsonl"
 
 
@@ -15,6 +16,11 @@ class Settings:
     stream_mode: str = "live"  # "live" or "replay"
     replay_speed: float = 1.0  # 5 means five times faster than the recording
     contact: str = DEFAULT_CONTACT  # sent to Wikimedia, so they can reach the owner
+    # repr=False keeps the key out of logs if the settings are ever printed.
+    gemini_api_key: str = field(default="", repr=False)  # empty means use the fake AI
+    gemini_model: str = DEFAULT_GEMINI_MODEL
+    ai_calls_per_minute: int = 5
+    ai_calls_per_day: int = 20
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] = os.environ) -> "Settings":
@@ -35,4 +41,28 @@ class Settings:
         if not contact:
             raise ValueError("WIKIMEDIA_CONTACT must not be empty")
 
-        return cls(stream_mode=stream_mode, replay_speed=replay_speed, contact=contact)
+        gemini_api_key = env.get("GEMINI_API_KEY", "").strip()
+        if not gemini_api_key.isascii():
+            # Do not show the value: it is a secret.
+            raise ValueError("GEMINI_API_KEY contains characters that cannot be in a key")
+
+        return cls(
+            stream_mode=stream_mode,
+            replay_speed=replay_speed,
+            contact=contact,
+            gemini_api_key=gemini_api_key,
+            gemini_model=env.get("GEMINI_MODEL", "").strip() or DEFAULT_GEMINI_MODEL,
+            ai_calls_per_minute=_whole_number(env, "AI_CALLS_PER_MINUTE", default=5),
+            ai_calls_per_day=_whole_number(env, "AI_CALLS_PER_DAY", default=20),
+        )
+
+
+def _whole_number(env: Mapping[str, str], name: str, default: int) -> int:
+    text = env.get(name, str(default))
+    try:
+        number = int(text)
+    except ValueError:
+        number = 0
+    if number < 1:
+        raise ValueError(f"{name} must be a whole number above 0, not {text!r}")
+    return number
