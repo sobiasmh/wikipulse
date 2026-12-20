@@ -22,7 +22,9 @@ export default function WikiFilter({ wiki, wikis, onChange }: Props) {
           <option key={name} value={name} />
         ))}
       </datalist>
-      <small id="wiki-filter-hint">Filters the feed only, not the statistics.</small>
+      <p id="wiki-filter-hint" className="hint">
+        Filters the feed only, not the statistics.
+      </p>
     </div>
   )
 }

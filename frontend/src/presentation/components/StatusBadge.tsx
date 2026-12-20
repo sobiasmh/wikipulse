@@ -6,12 +6,15 @@ interface Props {
   stream: StreamStatus | null
 }
 
+// Different shapes, so the status does not depend on colour alone.
+const icons = { good: '●', waiting: '○', problem: '▲' }
+
 export default function StatusBadge({ connection, stream }: Props) {
   const { text, level } = describeStatus(connection, stream)
   // role="status" makes screen readers announce the text when it changes.
   return (
     <p role="status" className={`status status-${level}`}>
-      {text}
+      <span aria-hidden="true">{icons[level]}</span> {text}
     </p>
   )
 }

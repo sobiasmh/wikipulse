@@ -1,18 +1,30 @@
 import type { PageCount } from '../../domain/models'
 import { formatCount } from '../format'
 
-export default function TopPages({ pages }: { pages: PageCount[] }) {
+interface Props {
+  pages: PageCount[]
+  isStale: boolean
+}
+
+// <bdi> keeps right-to-left titles, such as Persian, from jumbling the text around them.
+export default function TopPages({ pages, isStale }: Props) {
   return (
-    <section className="top-pages" aria-labelledby="top-pages-title">
+    <section className="panel top-pages" aria-labelledby="top-pages-title">
       <h2 id="top-pages-title">Most-edited pages</h2>
-      <p className="hint">All wikis, last 5 minutes</p>
+      <p className="hint">
+        {isStale ? 'Last known values, not live' : 'All wikis, last 5 minutes'}
+      </p>
+      {pages.length === 0 && <p className="empty">Waiting for the first edits…</p>}
       <ol>
         {pages.map((page) => (
           <li key={`${page.wiki}:${page.title}`}>
-            <strong>{page.title}</strong> <span>{page.wiki}</span>{' '}
-            <span className="page-edits">
-              {formatCount(page.edits)} {page.edits === 1 ? 'edit' : 'edits'}
-            </span>
+            <bdi>{page.title}</bdi>
+            <div className="page-details">
+              <span>{page.wiki}</span>
+              <span>
+                {formatCount(page.edits)} {page.edits === 1 ? 'edit' : 'edits'}
+              </span>
+            </div>
           </li>
         ))}
       </ol>
