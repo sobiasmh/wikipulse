@@ -1,27 +1,28 @@
-import { useState } from 'react'
 import type { Edit } from '../../domain/models'
+import { usePause } from '../hooks/usePause'
+import { useWikiFilter } from '../hooks/useWikiFilter'
+import EditRow from './EditRow'
+import WikiFilter from './WikiFilter'
+
+const MAX_ROWS = 200
 
 export default function LiveFeed({ edits }: { edits: Edit[] }) {
-  const [wiki, setWiki] = useState('')
-
-  const shown = wiki ? edits.filter((edit) => edit.wiki === wiki) : edits
+  const { shown, isPaused, togglePause } = usePause(edits)
+  const { wiki, setWiki, wikis, filtered } = useWikiFilter(shown)
 
   return (
-    <div className="live-feed">
-      <h2>Live feed</h2>
-      <input
-        placeholder="Filter by wiki, e.g. enwiki"
-        value={wiki}
-        onChange={(event) => setWiki(event.target.value.trim())}
-      />
+    <section className="live-feed" aria-labelledby="live-feed-title">
+      <h2 id="live-feed-title">Live feed</h2>
+      <WikiFilter wiki={wiki} wikis={wikis} onChange={setWiki} />
+      <button type="button" onClick={togglePause}>
+        {isPaused ? 'Resume feed' : 'Pause feed'}
+      </button>
+      {filtered.length === 0 && wiki.trim() && <p>No recent edits match “{wiki.trim()}”.</p>}
       <ul>
-        {shown.map((edit, index) => (
-          <li key={index}>
-            <strong>{edit.title}</strong> <span>{edit.wiki}</span> by {edit.user}
-            {edit.comment && <em> ({edit.comment})</em>}
-          </li>
+        {filtered.slice(0, MAX_ROWS).map((edit) => (
+          <EditRow key={edit.id} edit={edit} />
         ))}
       </ul>
-    </div>
+    </section>
   )
 }

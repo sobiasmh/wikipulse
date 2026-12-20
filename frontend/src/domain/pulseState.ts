@@ -1,6 +1,7 @@
 import type { Edit, PulseStats, PulseUpdate, StreamStatus } from './models'
 
-export const MAX_EDITS = 200
+// More than the feed shows, so filtering for a small wiki still finds something.
+export const MAX_EDITS = 2000
 
 export interface PulseState {
   edits: Edit[] // newest first
