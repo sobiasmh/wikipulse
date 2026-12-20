@@ -10,55 +10,18 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 
 from app.broadcast import Broadcaster
+from app.clock import StreamClock
 from app.events import Event, SkipEvent, parse_event
 from app.stats import MINUTE, RollingStats
 from app.stream_client import EventSource
+from app.summary import Summarizer
 
 PUBLISH_INTERVAL = 0.25  # seconds between batches of edits
 TICKS_PER_STATS = 4  # so statistics go out once a second
 SNAPSHOT_EDITS = 200
 RESTART_DELAY = 3  # seconds between the end of a recording and playing it again
-MAX_CLOCK_JUMP = 60  # seconds
 
 logger = logging.getLogger(__name__)
-
-
-class StreamClock:
-    """Tells the stream's own time: the newest edit's time, plus the time passed since.
-
-    This does not depend on the computer's clock being right, and it works for an old
-    recording too. If the stream stops, the clock keeps going, so old edits still expire.
-    """
-
-    def __init__(self, speed: float = 1.0, monotonic: Callable[[], float] = time.monotonic):
-        self._speed = speed
-        self._monotonic = monotonic  # a stopwatch that never jumps, unlike the wall clock
-        self.reset()
-
-    def reset(self) -> None:
-        self._newest: float | None = None
-        self._seen_at = 0.0
-        self._ignored_jump = False
-
-    def now(self) -> float | None:
-        """The stream's time, or None before the first edit."""
-        if self._newest is None:
-            return None
-        return self._newest + (self._monotonic() - self._seen_at) * self._speed
-
-    def observe(self, timestamp: float) -> None:
-        now = self.now()
-        if now is not None:
-            if timestamp <= now:
-                return
-            # One edit far in the future is probably a bad timestamp, so ignore it.
-            # Two in a row mean time really has moved on.
-            if timestamp > now + MAX_CLOCK_JUMP and not self._ignored_jump:
-                self._ignored_jump = True
-                return
-        self._ignored_jump = False
-        self._newest = timestamp
-        self._seen_at = self._monotonic()
 
 
 class Pipeline:
@@ -68,12 +31,14 @@ class Pipeline:
         stats: RollingStats,
         clock: StreamClock,
         broadcaster: Broadcaster,
+        summarizer: Summarizer,
         monotonic: Callable[[], float] = time.monotonic,
     ):
         self._source = source
         self._stats = stats
         self._clock = clock
         self._broadcaster = broadcaster
+        self._summarizer = summarizer
         self._monotonic = monotonic
         self._waiting: list[Event] = []  # edits not sent to browsers yet
         self._recent: deque[Event] = deque(maxlen=SNAPSHOT_EDITS)  # edits already sent
@@ -148,6 +113,7 @@ class Pipeline:
         """Forget everything, and tell browsers to do the same."""
         self._stats.clear()
         self._clock.reset()
+        self._summarizer.clear()
         self._started_at = None
         self._waiting = []
         self._recent.clear()
@@ -160,6 +126,7 @@ class Pipeline:
             "edits": [asdict(event) for event in self._recent],
             "stats": self._stats_message(),
             "status": self._status_message(),
+            "summary": self._summarizer.message(),
         }
 
     def health(self) -> dict:

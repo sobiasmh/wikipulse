@@ -1,8 +1,11 @@
 import json
 
-from app.pipeline import Pipeline, StreamClock
+from app.ai import FakeProvider
+from app.clock import StreamClock
+from app.pipeline import Pipeline
 from app.stats import RollingStats
 from app.stream_client import EventSource
+from app.summary import Summarizer
 
 
 class FakeTime:
@@ -36,12 +39,14 @@ def make_line(id: int, timestamp: float = 1000) -> str:
     )
 
 
-def make_pipeline() -> tuple[Pipeline, RecordingBroadcaster, FakeSource]:
+def make_pipeline(
+    time: FakeTime | None = None,
+) -> tuple[Pipeline, RecordingBroadcaster, FakeSource]:
+    time = time or FakeTime()
     source, broadcaster = FakeSource(), RecordingBroadcaster()
-    time = FakeTime()
-    pipeline = Pipeline(
-        source, RollingStats(), StreamClock(monotonic=time), broadcaster, monotonic=time
-    )
+    stats, clock = RollingStats(), StreamClock(monotonic=time)
+    summarizer = Summarizer(FakeProvider([]), stats, clock, broadcaster, monotonic=time)
+    pipeline = Pipeline(source, stats, clock, broadcaster, summarizer, monotonic=time)
     return pipeline, broadcaster, source
 
 
@@ -160,6 +165,7 @@ def test_restart_clears_everything_so_the_recording_can_play_again():
     assert cleared["type"] == "snapshot"
     assert cleared["edits"] == []
     assert cleared["stats"]["edits_per_minute"] == 0
+    assert cleared["summary"]["text"] is None
 
     pipeline.handle_line(make_line(1))  # not a duplicate any more
     pipeline.publish_edits()
@@ -180,10 +186,8 @@ def test_health_before_the_first_edit():
 
 
 def test_health_shows_the_last_edit_and_how_long_ago_it_came():
-    source, time = FakeSource(), FakeTime()
-    pipeline = Pipeline(
-        source, RollingStats(), StreamClock(monotonic=time), RecordingBroadcaster(), monotonic=time
-    )
+    time = FakeTime()
+    pipeline, _, source = make_pipeline(time)
     source.connected = True
     pipeline.handle_line(make_line(1, timestamp=1794995990))
     time.seconds = 20  # the stream clock is now ahead of the next edit
@@ -198,9 +202,7 @@ def test_health_shows_the_last_edit_and_how_long_ago_it_came():
 
 def test_stats_are_warming_up_until_there_is_a_full_minute_of_data():
     time = FakeTime()
-    pipeline = Pipeline(
-        FakeSource(), RollingStats(), StreamClock(monotonic=time), RecordingBroadcaster()
-    )
+    pipeline, _, _ = make_pipeline(time)
 
     def warming_up() -> bool:
         return pipeline.snapshot()["stats"]["warming_up"]

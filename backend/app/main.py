@@ -14,10 +14,12 @@ from fastapi import FastAPI, Response, WebSocket, WebSocketDisconnect
 
 from app.ai import AiProvider, CallLimiter, FakeProvider, GeminiProvider
 from app.broadcast import Broadcaster, Subscriber
+from app.clock import StreamClock
 from app.config import SAMPLE_FILE, Settings
-from app.pipeline import Pipeline, StreamClock
+from app.pipeline import Pipeline
 from app.stats import RollingStats
 from app.stream_client import EventSource, LiveSource, ReplaySource
+from app.summary import FAKE_SUMMARY, Summarizer
 
 logger = logging.getLogger(__name__)
 
@@ -30,22 +32,27 @@ def create_source(settings: Settings) -> EventSource:
 
 def create_ai(settings: Settings) -> AiProvider:
     if not settings.gemini_api_key:
-        return FakeProvider([])
+        return FakeProvider([FAKE_SUMMARY])
     limiter = CallLimiter(settings.ai_calls_per_minute, settings.ai_calls_per_day)
     return GeminiProvider(settings.gemini_api_key, settings.gemini_model, limiter)
 
 
-def create_app(source: EventSource) -> FastAPI:
+def create_app(source: EventSource, ai: AiProvider) -> FastAPI:
     broadcaster = Broadcaster()
-    pipeline = Pipeline(source, RollingStats(), StreamClock(source.speed), broadcaster)
+    stats = RollingStats()
+    clock = StreamClock(source.speed)
+    summarizer = Summarizer(ai, stats, clock, broadcaster)
+    pipeline = Pipeline(source, stats, clock, broadcaster, summarizer)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        # Keep the task, so it can be stopped when the app shuts down.
-        task = asyncio.create_task(pipeline.run())
+        # Keep the tasks, so they can be stopped when the app shuts down. They are separate,
+        # so a slow or failing AI never holds up the stream.
+        tasks = [asyncio.create_task(pipeline.run()), asyncio.create_task(summarizer.run())]
         yield
-        task.cancel()
-        await asyncio.gather(task, return_exceptions=True)
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
     app = FastAPI(title="WikiPulse", lifespan=lifespan)
 
@@ -100,4 +107,5 @@ async def wait_until_closed(ws: WebSocket) -> None:
         pass
 
 
-app = create_app(create_source(Settings.from_env()))
+settings = Settings.from_env()
+app = create_app(create_source(settings), create_ai(settings))

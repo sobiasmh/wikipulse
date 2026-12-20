@@ -61,7 +61,7 @@ def test_ai_is_fake_without_a_key():
 
 
 def test_browser_gets_a_snapshot_then_updates():
-    with TestClient(create_app(OneEditSource())) as client:
+    with TestClient(create_app(OneEditSource(), FakeProvider([]))) as client:
         with client.websocket_connect("/ws") as ws:
             assert ws.receive_json()["type"] == "snapshot"
             stats = receive_until(
@@ -71,7 +71,7 @@ def test_browser_gets_a_snapshot_then_updates():
 
 
 def test_browser_is_forgotten_when_it_leaves():
-    with TestClient(create_app(OneEditSource())) as client:
+    with TestClient(create_app(OneEditSource(), FakeProvider([]))) as client:
         with client.websocket_connect("/ws"):
             assert client.get("/health").json()["clients"] == 1
         for _ in range(50):
@@ -82,13 +82,13 @@ def test_browser_is_forgotten_when_it_leaves():
 
 def test_shutdown_stops_the_source():
     source = OneEditSource()
-    with TestClient(create_app(source)):
+    with TestClient(create_app(source, FakeProvider([]))):
         pass
     assert source.stopped
 
 
 def test_a_crash_is_reported_to_health_and_to_browsers():
-    with TestClient(create_app(CrashingSource())) as client:
+    with TestClient(create_app(CrashingSource(), FakeProvider([]))) as client:
         for _ in range(50):
             response = client.get("/health")
             if response.status_code == 503:
