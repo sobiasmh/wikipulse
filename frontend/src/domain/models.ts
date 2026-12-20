@@ -22,6 +22,7 @@ export interface PageCount {
 export interface PulseStats {
   editsPerMinute: number
   topPages: PageCount[]
+  isWarmingUp: boolean // less than a minute of data, so editsPerMinute is too low
 }
 
 /** The backend's link to its source of edits. */

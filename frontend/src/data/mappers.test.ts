@@ -26,8 +26,8 @@ const edit = {
   url: 'https://en.wikipedia.org/wiki/Mars',
 }
 const page = { wiki: 'enwiki', title: 'Mars', edits: 3 }
-const statsDto = { type: 'stats', edits_per_minute: 5, top_pages: [page] }
-const stats = { editsPerMinute: 5, topPages: [page] }
+const statsDto = { type: 'stats', edits_per_minute: 5, top_pages: [page], warming_up: true }
+const stats = { editsPerMinute: 5, topPages: [page], isWarmingUp: true }
 const statusDto = { type: 'status', mode: 'live', connected: true }
 const status = { mode: 'live', connected: true }
 

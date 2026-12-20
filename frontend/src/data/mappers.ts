@@ -51,6 +51,7 @@ function toStats(dto: StatsDto): PulseStats {
   return {
     editsPerMinute: dto.edits_per_minute,
     topPages: dto.top_pages.map(({ wiki, title, edits }) => ({ wiki, title, edits })),
+    isWarmingUp: dto.warming_up,
   }
 }
 

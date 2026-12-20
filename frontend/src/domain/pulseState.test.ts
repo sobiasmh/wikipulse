@@ -20,7 +20,7 @@ function makeEdits(...ids: string[]): Edit[] {
 const snapshot: PulseUpdate = {
   type: 'snapshot',
   edits: makeEdits('a', 'b'),
-  stats: { editsPerMinute: 2, topPages: [] },
+  stats: { editsPerMinute: 2, topPages: [], isWarmingUp: false },
   status: { mode: 'live', connected: true },
 }
 
@@ -49,7 +49,7 @@ describe('applyUpdate', () => {
   it('updates stats and status without touching the edits', () => {
     const before = applyUpdate(emptyState, snapshot)
     const after = applyUpdate(
-      applyUpdate(before, { type: 'stats', stats: { editsPerMinute: 9, topPages: [] } }),
+      applyUpdate(before, { type: 'stats', stats: { editsPerMinute: 9, topPages: [], isWarmingUp: false } }),
       { type: 'status', status: { mode: 'live', connected: false } },
     )
     expect(after.stats?.editsPerMinute).toBe(9)

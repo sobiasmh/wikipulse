@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 
 from app.broadcast import Broadcaster
 from app.events import Event, SkipEvent, parse_event
-from app.stats import RollingStats
+from app.stats import MINUTE, RollingStats
 from app.stream_client import EventSource
 
 PUBLISH_INTERVAL = 0.25  # seconds between batches of edits
@@ -78,6 +78,7 @@ class Pipeline:
         self._waiting: list[Event] = []  # edits not sent to browsers yet
         self._recent: deque[Event] = deque(maxlen=SNAPSHOT_EDITS)  # edits already sent
         self._last_status: dict | None = None
+        self._started_at: float | None = None  # stream time of the first edit
         self._accepted = 0
         self._skipped: Counter[str] = Counter()  # reason -> how many
         self._last_edit_time: float | None = None  # when it happened
@@ -125,6 +126,8 @@ class Pipeline:
         self._last_edit_time = event.timestamp
         self._last_accepted_at = self._monotonic()
         self._clock.observe(event.timestamp)
+        if self._started_at is None:
+            self._started_at = event.timestamp
         self._waiting.append(event)
 
     def publish_edits(self) -> None:
@@ -145,6 +148,7 @@ class Pipeline:
         """Forget everything, and tell browsers to do the same."""
         self._stats.clear()
         self._clock.reset()
+        self._started_at = None
         self._waiting = []
         self._recent.clear()
         self._broadcaster.send(self.snapshot())
@@ -186,12 +190,19 @@ class Pipeline:
 
     def _stats_message(self) -> dict:
         now = self._clock.now()
+        if now is None:  # no edits yet
+            return {
+                "type": "stats",
+                "edits_per_minute": 0,
+                "top_pages": [],
+                "warming_up": True,
+            }
         return {
             "type": "stats",
-            "edits_per_minute": 0 if now is None else self._stats.edits_per_minute(now),
-            "top_pages": []
-            if now is None
-            else [asdict(page) for page in self._stats.top_pages(now)],
+            "edits_per_minute": self._stats.edits_per_minute(now),
+            "top_pages": [asdict(page) for page in self._stats.top_pages(now)],
+            # With less than a minute of data, edits per minute looks too low.
+            "warming_up": now - self._started_at < MINUTE,
         }
 
     def _status_message(self) -> dict:

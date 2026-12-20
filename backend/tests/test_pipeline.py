@@ -194,3 +194,22 @@ def test_health_shows_the_last_edit_and_how_long_ago_it_came():
     assert health["status"] == "ok"
     assert health["last_event_time"] == "2026-11-18T10:00:00+00:00"
     assert health["seconds_since_last_event"] == 2.5
+
+
+def test_stats_are_warming_up_until_there_is_a_full_minute_of_data():
+    time = FakeTime()
+    pipeline = Pipeline(
+        FakeSource(), RollingStats(), StreamClock(monotonic=time), RecordingBroadcaster()
+    )
+
+    def warming_up() -> bool:
+        return pipeline.snapshot()["stats"]["warming_up"]
+
+    assert warming_up()  # no edits yet
+    pipeline.handle_line(make_line(1))
+    time.seconds = 59
+    assert warming_up()
+    time.seconds = 60
+    assert not warming_up()
+    pipeline.restart()
+    assert warming_up()

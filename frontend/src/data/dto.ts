@@ -24,6 +24,7 @@ export interface StatsDto {
   type: 'stats'
   edits_per_minute: number
   top_pages: PageCountDto[]
+  warming_up: boolean
 }
 
 export interface StatusDto {
