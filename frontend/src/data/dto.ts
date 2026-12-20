@@ -1,5 +1,5 @@
 // The messages exactly as the backend sends them, in snake_case.
-// They match backend/app/pipeline.py. Only the data layer uses these types.
+// They match pipeline.py, summary.py and review.py in backend/app. Only the data layer uses these types.
 
 export interface EditDto {
   id: string
@@ -33,6 +33,28 @@ export interface StatusDto {
   connected: boolean
 }
 
+export interface SummaryDto {
+  type: 'summary'
+  text: string | null
+  data_time: number | null // seconds since 1970
+  available: boolean
+  provider: string
+}
+
+export interface FlagDto {
+  edit: EditDto
+  rule_reasons: string[]
+  strong: boolean
+  verdict: 'waiting' | 'suspicious' | 'probably_fine' | 'not_checked'
+  ai_reason: string | null
+  active: boolean
+}
+
+export interface FlagMessageDto {
+  type: 'flag'
+  flag: FlagDto
+}
+
 export interface EditsDto {
   type: 'edits'
   edits: EditDto[]
@@ -43,6 +65,14 @@ export interface SnapshotDto {
   edits: EditDto[]
   stats: StatsDto
   status: StatusDto
+  summary: SummaryDto
+  flags: FlagDto[]
 }
 
-export type MessageDto = SnapshotDto | EditsDto | StatsDto | StatusDto
+export type MessageDto =
+  | SnapshotDto
+  | EditsDto
+  | StatsDto
+  | StatusDto
+  | SummaryDto
+  | FlagMessageDto

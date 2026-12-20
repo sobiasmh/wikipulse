@@ -2,29 +2,28 @@ import { memo } from 'react'
 import type { Edit } from '../../domain/models'
 import { formatTime } from '../format'
 import EditComment from './EditComment'
+import EditTitle from './EditTitle'
 import SizeChange from './SizeChange'
 
-// Titles, users and comments are written by strangers. React shows them as plain text,
-// so any HTML inside them is displayed, not run. <bdi> keeps right-to-left text, such as
-// Persian, from jumbling the text around it.
-function EditRow({ edit }: { edit: Edit }) {
-  const title = <bdi>{edit.title}</bdi>
+interface Props {
+  edit: Edit
+  isFlagged: boolean
+}
+
+function EditRow({ edit, isFlagged }: Props) {
   return (
-    <li className="edit-row">
+    <li className={isFlagged ? 'edit-row flagged' : 'edit-row'}>
       <div className="edit-heading">
-        <span className="edit-title">
-          {edit.url ? (
-            <a href={edit.url} target="_blank" rel="noreferrer">
-              {title}
-            </a>
-          ) : (
-            title
-          )}
-        </span>
+        <EditTitle edit={edit} />
         <SizeChange bytes={edit.sizeChange} />
       </div>
       <p className="edit-details">
         <span className="wiki-tag">{edit.wiki}</span>
+        {isFlagged && (
+          <span className="flag-label">
+            <span aria-hidden="true">⚠</span> Possible vandalism
+          </span>
+        )}
         {edit.type === 'new' && <span className="badge">New page</span>}
         {edit.isBot && <span className="badge">Bot</span>}
         <bdi>{edit.user}</bdi>

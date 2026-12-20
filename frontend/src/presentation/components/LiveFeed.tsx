@@ -1,4 +1,4 @@
-import type { Edit } from '../../domain/models'
+import type { Edit, Flag } from '../../domain/models'
 import { usePause } from '../hooks/usePause'
 import { useWikiFilter } from '../hooks/useWikiFilter'
 import EditRow from './EditRow'
@@ -6,9 +6,15 @@ import WikiFilter from './WikiFilter'
 
 const MAX_ROWS = 200
 
-export default function LiveFeed({ edits }: { edits: Edit[] }) {
+interface Props {
+  edits: Edit[]
+  flags: Flag[]
+}
+
+export default function LiveFeed({ edits, flags }: Props) {
   const { shown, isPaused, togglePause } = usePause(edits)
   const { wiki, setWiki, wikis, filtered } = useWikiFilter(shown)
+  const flaggedIds = new Set(flags.filter((flag) => flag.isActive).map((flag) => flag.edit.id))
 
   return (
     <section className="panel live-feed" aria-labelledby="live-feed-title">
@@ -28,7 +34,7 @@ export default function LiveFeed({ edits }: { edits: Edit[] }) {
       )}
       <ul>
         {filtered.slice(0, MAX_ROWS).map((edit) => (
-          <EditRow key={edit.id} edit={edit} />
+          <EditRow key={edit.id} edit={edit} isFlagged={flaggedIds.has(edit.id)} />
         ))}
       </ul>
     </section>

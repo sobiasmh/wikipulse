@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Edit, PulseUpdate } from './models'
-import { applyUpdate, emptyState, MAX_EDITS, MAX_TREND } from './pulseState'
+import type { Edit, Flag, PulseUpdate, Summary } from './models'
+import { applyUpdate, emptyState, MAX_EDITS, MAX_FLAGS, MAX_TREND } from './pulseState'
 
 function makeEdits(...ids: string[]): Edit[] {
   return ids.map((id) => ({
@@ -17,14 +17,31 @@ function makeEdits(...ids: string[]): Edit[] {
   }))
 }
 
+function makeFlag(id: string, changes: Partial<Flag> = {}): Flag {
+  return {
+    edit: makeEdits(id)[0],
+    ruleReasons: ['Left the page empty'],
+    isStrong: false,
+    verdict: 'waiting',
+    aiReason: null,
+    isActive: true,
+    ...changes,
+  }
+}
+
+const summary: Summary = { text: 'Busy.', dataTime: null, isAvailable: true, isSample: false }
+
 const snapshot: PulseUpdate = {
   type: 'snapshot',
   edits: makeEdits('a', 'b'),
   stats: { editsPerMinute: 2, topPages: [], isWarmingUp: false },
   status: { mode: 'live', connected: true },
+  summary,
+  flags: [makeFlag('a'), makeFlag('b')],
 }
 
 const ids = (edits: Edit[]) => edits.map((edit) => edit.id)
+const flagIds = (flags: Flag[]) => flags.map((flag) => flag.edit.id)
 
 describe('applyUpdate', () => {
   it('shows new edits first', () => {
@@ -55,6 +72,33 @@ describe('applyUpdate', () => {
     for (let n = 0; n < MAX_TREND; n++) state = add(state, n)
     expect(state.trend).toHaveLength(MAX_TREND)
     expect(applyUpdate(state, snapshot).trend).toEqual([2])
+  })
+
+  it('shows new flags first, and updates a flag in place when the AI has answered', () => {
+    let state = applyUpdate(emptyState, snapshot)
+    expect(flagIds(state.flags)).toEqual(['b', 'a'])
+    state = applyUpdate(state, { type: 'flag', flag: makeFlag('c') })
+    state = applyUpdate(state, {
+      type: 'flag',
+      flag: makeFlag('b', { verdict: 'probablyFine', isActive: false }),
+    })
+    expect(flagIds(state.flags)).toEqual(['c', 'b', 'a'])
+    expect(state.flags[1].isActive).toBe(false)
+  })
+
+  it('keeps only the latest flags', () => {
+    let state = emptyState
+    for (let n = 0; n <= MAX_FLAGS; n++) {
+      state = applyUpdate(state, { type: 'flag', flag: makeFlag(String(n)) })
+    }
+    expect(state.flags).toHaveLength(MAX_FLAGS)
+    expect(state.flags[0].edit.id).toBe(String(MAX_FLAGS))
+  })
+
+  it('replaces the summary', () => {
+    const next = { ...summary, text: 'Quiet.' }
+    const state = applyUpdate(applyUpdate(emptyState, snapshot), { type: 'summary', summary: next })
+    expect(state.summary).toEqual(next)
   })
 
   it('updates stats and status without touching the edits', () => {

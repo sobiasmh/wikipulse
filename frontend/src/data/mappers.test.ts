@@ -31,6 +31,36 @@ const stats = { editsPerMinute: 5, topPages: [page], isWarmingUp: true }
 const statusDto = { type: 'status', mode: 'live', connected: true }
 const status = { mode: 'live', connected: true }
 
+const summaryDto = {
+  type: 'summary',
+  text: 'Busy.',
+  data_time: 1794996000,
+  available: true,
+  provider: 'gemini',
+}
+const summary = {
+  text: 'Busy.',
+  dataTime: new Date('2026-11-18T10:00:00Z'),
+  isAvailable: true,
+  isSample: false,
+}
+const flagDto = {
+  edit: editDto,
+  rule_reasons: ['Left the page empty'],
+  strong: true,
+  verdict: 'probably_fine',
+  ai_reason: 'Looks like a clean-up.',
+  active: true,
+}
+const flag = {
+  edit,
+  ruleReasons: ['Left the page empty'],
+  isStrong: true,
+  verdict: 'probablyFine',
+  aiReason: 'Looks like a clean-up.',
+  isActive: true,
+}
+
 const parse = (message: unknown) => parseUpdate(JSON.stringify(message))
 
 describe('parseUpdate', () => {
@@ -52,8 +82,35 @@ describe('parseUpdate', () => {
   })
 
   it('converts a snapshot', () => {
-    const dto = { type: 'snapshot', edits: [editDto], stats: statsDto, status: statusDto }
-    expect(parse(dto)).toEqual({ type: 'snapshot', edits: [edit], stats, status })
+    const dto = {
+      type: 'snapshot',
+      edits: [editDto],
+      stats: statsDto,
+      status: statusDto,
+      summary: summaryDto,
+      flags: [flagDto],
+    }
+    expect(parse(dto)).toEqual({
+      type: 'snapshot',
+      edits: [edit],
+      stats,
+      status,
+      summary,
+      flags: [flag],
+    })
+  })
+
+  it('converts a summary', () => {
+    expect(parse(summaryDto)).toEqual({ type: 'summary', summary })
+  })
+
+  it('converts a summary that is not ready, from the fake AI', () => {
+    const dto = { ...summaryDto, text: null, data_time: null, provider: 'fake' }
+    expect(parse(dto)).toMatchObject({ summary: { text: null, dataTime: null, isSample: true } })
+  })
+
+  it('converts a flag', () => {
+    expect(parse({ type: 'flag', flag: flagDto })).toEqual({ type: 'flag', flag })
   })
 
   it.each([
@@ -66,6 +123,8 @@ describe('parseUpdate', () => {
     '{"type":"edits","edits":[null]}',
     '{"type":"stats","edits_per_minute":"5","top_pages":[]}',
     '{"type":"snapshot","edits":[]}',
+    '{"type":"summary"}',
+    '{"type":"flag","flag":{}}',
   ])('ignores %s', (text) => {
     expect(parseUpdate(text)).toBeNull()
   })

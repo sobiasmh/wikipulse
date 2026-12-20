@@ -2,12 +2,14 @@ import EditsPerMinute from './components/EditsPerMinute'
 import LiveFeed from './components/LiveFeed'
 import Logo from './components/Logo'
 import StatusBadge from './components/StatusBadge'
+import SummaryCard from './components/SummaryCard'
 import TopPages from './components/TopPages'
+import VandalismPanel from './components/VandalismPanel'
 import { usePulse } from './hooks/usePulse'
 import './styles.css'
 
 export default function App() {
-  const { edits, stats, status, trend, connection } = usePulse()
+  const { edits, stats, status, trend, summary, flags, connection } = usePulse()
   // Without our own connection, the numbers on screen stop changing.
   const isStale = connection === 'reconnecting'
 
@@ -21,11 +23,13 @@ export default function App() {
         </div>
         <StatusBadge connection={connection} stream={status} />
       </header>
+      <SummaryCard summary={summary} />
       <div className={isStale ? 'numbers stale' : 'numbers'}>
         <EditsPerMinute stats={stats} trend={trend} isStale={isStale} />
         <TopPages pages={stats?.topPages ?? []} isStale={isStale} />
       </div>
-      <LiveFeed edits={edits} />
+      <VandalismPanel flags={flags} />
+      <LiveFeed edits={edits} flags={flags} />
     </main>
   )
 }
