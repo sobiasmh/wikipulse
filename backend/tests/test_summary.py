@@ -91,12 +91,11 @@ def test_summary_is_sent_to_browsers():
 
 def test_only_compact_statistics_are_sent_to_the_ai():
     setup = Setup()
-    setup.add_edit("b", "User:Ana", is_article=False)  # counted, but not named
+    setup.add_edit("b", "User:Ana", is_article=False)  # not an article, so left out
     setup.update()
     instructions, data = setup.ai.asked[0]
     assert instructions == INSTRUCTIONS
     assert json.loads(data) == {
-        "edits_last_minute": 2,
         "top_articles_last_5_minutes": [{"wiki": "enwiki", "title": "Mars", "edits": 1}],
     }
 
@@ -134,9 +133,8 @@ def test_not_asked_when_the_data_is_the_same():
     setup = Setup()
     setup.update()
     setup.seconds += SUMMARY_INTERVAL
-    setup.add_edit("b")  # again one edit in the last minute...
     setup.stats.clear()
-    setup.add_edit("c")  # ...and the same top page
+    setup.add_edit("b")  # again one edit to the same page
     setup.update()
     assert len(setup.ai.asked) == 1
 
@@ -144,6 +142,14 @@ def test_not_asked_when_the_data_is_the_same():
 def test_not_asked_when_there_are_no_edits():
     setup = Setup()
     setup.stats.clear()
+    setup.update()
+    assert setup.ai.asked == []
+
+
+def test_not_asked_when_no_article_was_edited():
+    setup = Setup()
+    setup.stats.clear()
+    setup.add_edit("b", "User:Ana", is_article=False)
     setup.update()
     assert setup.ai.asked == []
 

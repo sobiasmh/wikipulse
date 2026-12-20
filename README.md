@@ -70,7 +70,7 @@ npm run lint
 npm run build
 ```
 
-There are 195 backend tests and 66 frontend tests. None of them needs a network or a key.
+There are 196 backend tests and 73 frontend tests. None of them needs a network or a key.
 
 http://localhost:8000/health shows the stream's status, the last event time, the number of open dashboards, and how many events were skipped and why.
 
@@ -115,9 +115,9 @@ The frontend has three layers. `domain/` holds the data types and plain function
 
 **AI**
 - I chose Gemini Flash-Lite because it has a free tier. The rest of the code only knows a small `AiProvider` interface, so changing provider means adding one class.
-- The summary gets a few totals and page names, not raw edits. The stream does not say *why* a page is busy, so the AI is told never to give a reason.
+- The summary gets only the names and edit counts of the busiest articles, not raw edits. It gives no numbers, because they would soon disagree with the live ones beside it. The stream does not say *why* a page is busy, so the AI is told never to give a reason.
 - Simple rules check every edit, and only suspicious ones go to the AI. This saves calls and keeps flags working when the AI is down.
-- The AI can clear a weak sign, such as rude words in a comment. It can never clear a strong one, such as an emptied page.
+- The AI can clear a weak sign, such as rude words in a comment. It can never clear a strong one, such as an emptied page: if the AI thinks that edit is fine, it stays in a calmer style below the others.
 - AI calls run separately from the stream, with a time limit, one retry, and limits per minute and per day. They happen only while a dashboard is open.
 
 **Untrusted text**
@@ -134,7 +134,7 @@ The frontend has three layers. `domain/` holds the data types and plain function
 
 - **Possible vandalism is only a hint.** The stream gives an edit's size and comment, not the changed text. Neither the rules nor the AI has seen what was written.
 - **The rules raise false alarms.** In one live run, seven quick category changes to one image were flagged, though they looked like ordinary tidying. The rude-word list is English only.
-- **The AI can make mistakes.** In the screenshot above, it misspelled a Marathi page title by using one letter from another alphabet. The top pages list comes straight from the data, so it has the correct spelling.
+- **The AI can make mistakes.** In one live run, it misspelled a Marathi page title by using one letter from another alphabet. The top pages list comes straight from the data, so it has the correct spelling.
 - **A hidden order could still sway the AI** about other weak signs in the same batch. Strong signs always stay.
 - **The free AI quota can run out.** The app makes up to two calls a minute, so the default 450 calls last about 3 hours 45 minutes of viewing a day. After that, flags still appear and the summary is marked as unavailable. The count restarts if the backend restarts.
 - **Google may use free-tier requests to improve its products.** The app only sends public Wikimedia data.

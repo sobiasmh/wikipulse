@@ -12,8 +12,9 @@ interface Props {
 }
 
 function EditRow({ edit, flag }: Props) {
+  const isCalm = flag?.verdict === 'probablyFine'
   return (
-    <li className={flag ? 'edit-row flagged' : 'edit-row'}>
+    <li className={`edit-row ${flag ? 'flagged' : ''} ${isCalm ? 'calm' : ''}`}>
       <div className="edit-heading">
         <EditTitle edit={edit} />
         <span className="size">{formatSizeChange(edit.sizeChange)}</span>

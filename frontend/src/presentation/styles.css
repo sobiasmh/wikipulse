@@ -236,10 +236,6 @@ main {
   transform: none;
 }
 
-.tooltip-left {
-  right: calc(100% + 0.9rem);
-}
-
 .icon:hover .tooltip,
 button:hover .tooltip,
 button:focus-visible .tooltip {
@@ -617,8 +613,18 @@ button {
   gap: 1rem;
 }
 
+/* Two lines at most. Browsers still need the old -webkit- names for this. */
 .edit-title {
+  display: -webkit-box;
+  overflow: hidden;
   font-weight: 600;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Inside the edge, because overflow: hidden would cut it off. */
+.edit-title a:focus-visible {
+  outline-offset: -2px;
 }
 
 .edit-title a:not(:hover) {
@@ -638,6 +644,20 @@ button {
   border-radius: 0.5rem;
 }
 
+/* The AI thinks it is fine, so the warning stays but does not shout. */
+.calm .warning {
+  color: var(--muted);
+}
+
+.calm .warning .icon path {
+  fill: none;
+}
+
+.edit-row.calm {
+  background: none;
+  border-color: var(--border);
+}
+
 .edit-details {
   display: flex;
   flex-wrap: wrap;
@@ -653,16 +673,3 @@ button {
   font-size: 0.9375rem;
 }
 
-/* --- Movement, only for people who have not asked for less of it --- */
-
-@media (prefers-reduced-motion: no-preference) {
-  .status-good .icon {
-    animation: pulse 2s ease-in-out infinite;
-  }
-}
-
-@keyframes pulse {
-  50% {
-    opacity: 0.35;
-  }
-}

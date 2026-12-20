@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { describeVerdict } from '../../domain/describeVerdict'
 import type { Flag } from '../../domain/models'
+import { orderFlags } from '../../domain/orderFlags'
 import EditComment from './EditComment'
 import EditDetails from './EditDetails'
 import EditTitle from './EditTitle'
@@ -8,15 +9,15 @@ import Icon from './Icon'
 import Panel from './Panel'
 
 function VandalismPanel({ flags }: { flags: Flag[] }) {
-  const active = flags.filter((flag) => flag.isActive)
+  const shown = orderFlags(flags)
   return (
     <Panel title="Possible vandalism" className="vandalism">
       <p className="hint">
         All wikis. Hints only: we see an edit’s size and comment, not the changed text.
       </p>
-      {active.length === 0 && <p className="empty">No suspicious edits right now.</p>}
+      {shown.length === 0 && <p className="empty">No suspicious edits right now.</p>}
       <ul>
-        {active.map((flag) => (
+        {shown.map((flag) => (
           <FlagItem key={flag.edit.id} flag={flag} />
         ))}
       </ul>
@@ -26,7 +27,7 @@ function VandalismPanel({ flags }: { flags: Flag[] }) {
 
 function FlagItem({ flag }: { flag: Flag }) {
   return (
-    <li className="flag">
+    <li className={flag.verdict === 'probablyFine' ? 'flag calm' : 'flag'}>
       <EditTitle edit={flag.edit} />
       <p className={flag.isStrong ? 'warning strong-sign' : 'warning'}>
         <Icon name="warning" label={flag.isStrong ? 'Strong sign' : 'Weak sign'} />{' '}
