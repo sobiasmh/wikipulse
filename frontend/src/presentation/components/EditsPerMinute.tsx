@@ -12,9 +12,13 @@ export default function EditsPerMinute({ stats, trend, isStale }: Props) {
   return (
     <section className="panel edits-per-minute" aria-labelledby="edits-per-minute-title">
       <h2 id="edits-per-minute-title">Edits per minute</h2>
-      <p className="big-number">{stats ? formatCount(stats.editsPerMinute) : '–'}</p>
-      <p className="hint">{describe(stats, isStale)}</p>
-      <TrendLine values={trend} />
+      <div className="number-and-trend">
+        <div>
+          <p className="big-number">{stats ? formatCount(stats.editsPerMinute) : '–'}</p>
+          <p className="hint">{describe(stats, isStale)}</p>
+        </div>
+        <TrendLine values={trend} />
+      </div>
     </section>
   )
 }

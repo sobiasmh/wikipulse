@@ -19,10 +19,11 @@ export default function TopPages({ pages, isStale }: Props) {
       <ol>
         {pages.map((page) => (
           <li key={`${page.wiki}:${page.title}`}>
-            <bdi>{page.title}</bdi>
-            <div className="page-details">
-              <span>{page.wiki}</span>
+            <div className="page-heading">
               <span>
+                <bdi>{page.title}</bdi> <span className="hint">{page.wiki}</span>
+              </span>
+              <span className="page-edits">
                 {formatCount(page.edits)} {page.edits === 1 ? 'edit' : 'edits'}
               </span>
             </div>

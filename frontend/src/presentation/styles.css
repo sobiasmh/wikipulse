@@ -1,32 +1,32 @@
 :root {
   color-scheme: light dark;
-  --background: #f3f4fa;
+  --background: #eef3f6;
   --panel: #ffffff;
-  --soft: #eeeffc; /* tags and the section label */
-  --border: #dfe2ec;
-  --text: #171a26;
-  --muted: #555d70;
-  --accent: #4f46e5;
-  --accent-text: #4338ca;
+  --soft: #e0f1f6; /* tags and the section label */
+  --border: #d6e0e6;
+  --text: #12202a;
+  --muted: #4d5f6b;
+  --accent: #0e7490;
+  --accent-text: #0b6079;
   --good: #11663a;
   --good-soft: #e1f5e9;
   --waiting: #7a5200;
   --waiting-soft: #fdf1d3;
   --problem: #a8201a;
   --problem-soft: #fde8e6;
-  --shadow: 0 1px 2px rgb(23 26 38 / 6%), 0 4px 16px rgb(23 26 38 / 5%);
+  --shadow: 0 1px 2px rgb(18 32 42 / 6%), 0 4px 16px rgb(18 32 42 / 5%);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0f111a;
-    --panel: #181b27;
-    --soft: #262a40;
-    --border: #2d3245;
-    --text: #eceef6;
-    --muted: #a8afc2;
-    --accent: #8b8ff8;
-    --accent-text: #b0b5ff;
+    --background: #0b1318;
+    --panel: #131e25;
+    --soft: #17343f;
+    --border: #263843;
+    --text: #e9f1f4;
+    --muted: #a1b3bd;
+    --accent: #2fb5d2;
+    --accent-text: #7fd6ea;
     --good: #74d99f;
     --good-soft: #17352a;
     --waiting: #f2c566;
@@ -39,6 +39,8 @@
 
 * {
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted) transparent;
 }
 
 body {
@@ -83,10 +85,8 @@ a {
 
 main {
   display: grid;
-  gap: 1.25rem;
-  max-width: 80rem;
-  margin: 0 auto;
-  padding: 1.25rem;
+  gap: 1rem;
+  padding: 1rem;
 }
 
 .page-header {
@@ -102,8 +102,7 @@ main {
 
 .numbers {
   display: grid;
-  gap: 1.25rem;
-  align-content: start;
+  gap: 1rem;
 }
 
 .panel {
@@ -115,13 +114,46 @@ main {
   box-shadow: var(--shadow);
 }
 
+.live-feed ul {
+  max-height: 75vh;
+  overflow-y: auto;
+}
+
 @media (min-width: 55rem) {
   main {
-    grid-template-columns: 22rem minmax(0, 1fr);
+    grid-template-columns: clamp(20rem, 27vw, 32rem) minmax(0, 1fr);
   }
 
   .page-header {
     grid-column: 1 / -1;
+  }
+}
+
+/* With enough room, the page fills the screen exactly and only the lists scroll. */
+@media (min-width: 55rem) and (min-height: 34rem) {
+  main {
+    height: 100dvh;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .numbers {
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .top-pages,
+  .live-feed {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .top-pages ol,
+  .live-feed ul {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
   }
 }
 
@@ -168,7 +200,7 @@ main {
 }
 
 .logo rect {
-  fill: #4f46e5;
+  fill: #0e7490;
 }
 
 .logo polyline {
@@ -208,19 +240,26 @@ main {
 /* --- Numbers --- */
 
 .big-number {
-  font-size: 4rem;
+  font-size: 3.5rem;
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.03em;
 }
 
+.number-and-trend {
+  display: flex;
+  align-items: end;
+  gap: 1.25rem;
+}
+
 .trend {
-  margin-top: 1rem;
+  flex: 1;
+  min-width: 0;
 }
 
 .trend-plot {
   position: relative;
-  height: 4rem;
+  height: 3.25rem;
   margin-bottom: 0.4rem;
   border-bottom: 1px solid var(--border);
 }
@@ -257,11 +296,12 @@ main {
 }
 
 .top-pages ol {
-  padding-left: 1.75rem;
+  padding: 0 0.75rem 0 1.75rem;
+  margin-top: 0.25rem;
 }
 
 .top-pages li {
-  margin-top: 0.65rem;
+  margin-top: 0.45rem;
   overflow-wrap: anywhere;
 }
 
@@ -269,10 +309,14 @@ main {
   color: var(--muted);
 }
 
-.page-details {
+.page-heading {
   display: flex;
   justify-content: space-between;
   gap: 1rem;
+}
+
+.page-edits {
+  flex-shrink: 0;
   color: var(--muted);
   font-size: 0.875rem;
 }
@@ -350,8 +394,6 @@ button:hover {
 }
 
 .live-feed ul {
-  max-height: 75vh;
-  overflow-y: auto;
   list-style: none;
   border-top: 1px solid var(--border);
 }
@@ -413,18 +455,8 @@ button:hover {
 /* --- Movement, only for people who have not asked for less of it --- */
 
 @media (prefers-reduced-motion: no-preference) {
-  .edit-row {
-    animation: arrive 0.8s ease-out;
-  }
-
   .status-good .status-icon {
     animation: pulse 2s ease-in-out infinite;
-  }
-}
-
-@keyframes arrive {
-  from {
-    background: var(--soft);
   }
 }
 
