@@ -1,5 +1,5 @@
-import LiveFeed from './LiveFeed'
-import { usePulse } from './usePulse'
+import LiveFeed from './components/LiveFeed'
+import { usePulse } from './hooks/usePulse'
 
 export default function App() {
   const { edits, connection } = usePulse()

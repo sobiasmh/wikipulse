@@ -1,12 +1,11 @@
-import { parseMessage, type PulseMessage } from './messages'
-
-export type ConnectionState = 'connecting' | 'open' | 'reconnecting'
+import type { ConnectionState, PulseUpdate } from '../domain/models'
+import { parseUpdate } from './mappers'
 
 const FIRST_RETRY_MS = 1000
 const MAX_RETRY_MS = 30_000
 
 interface Handlers {
-  onMessage: (message: PulseMessage) => void
+  onUpdate: (update: PulseUpdate) => void
   onStateChange: (state: ConnectionState) => void
 }
 
@@ -29,8 +28,8 @@ export class PulseConnection {
     socket.onopen = () => this.handlers.onStateChange('open')
     socket.onmessage = (event) => {
       this.failures = 0 // only a working connection resets the wait
-      const message = parseMessage(event.data)
-      if (message) this.handlers.onMessage(message)
+      const update = parseUpdate(event.data)
+      if (update) this.handlers.onUpdate(update)
       else console.warn('Ignored a message the dashboard does not understand')
     }
     // The browser also calls this when a connection could not be opened at all.

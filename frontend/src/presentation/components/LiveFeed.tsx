@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Edit } from './messages'
+import type { Edit } from '../../domain/models'
 
 export default function LiveFeed({ edits }: { edits: Edit[] }) {
   const [wiki, setWiki] = useState('')

@@ -22,7 +22,7 @@ class FakeSocket {
 const latest = () => FakeSocket.all[FakeSocket.all.length - 1]
 
 function connect() {
-  const handlers = { onMessage: vi.fn(), onStateChange: vi.fn() }
+  const handlers = { onUpdate: vi.fn(), onStateChange: vi.fn() }
   const connection = new PulseConnection('ws://test', handlers)
   connection.start()
   return { connection, ...handlers }
@@ -44,10 +44,10 @@ afterEach(() => {
 
 describe('PulseConnection', () => {
   it('passes on good messages and survives broken ones', () => {
-    const { onMessage } = connect()
+    const { onUpdate } = connect()
     latest().onmessage?.({ data: 'not json' })
     latest().onmessage?.({ data: '{"type":"edits","edits":[]}' })
-    expect(onMessage).toHaveBeenCalledExactlyOnceWith({ type: 'edits', edits: [] })
+    expect(onUpdate).toHaveBeenCalledExactlyOnceWith({ type: 'edits', edits: [] })
   })
 
   it('reconnects after the connection is lost', () => {
