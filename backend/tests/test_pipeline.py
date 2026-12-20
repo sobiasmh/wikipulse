@@ -3,9 +3,11 @@ import json
 from app.ai import FakeProvider
 from app.clock import StreamClock
 from app.pipeline import Pipeline
+from app.review import FlagReviewer
 from app.stats import RollingStats
 from app.stream_client import EventSource
 from app.summary import Summarizer
+from app.vandalism import VandalismDetector
 
 
 class FakeTime:
@@ -33,10 +35,9 @@ class RecordingBroadcaster:
         self.messages.append(message)
 
 
-def make_line(id: int, timestamp: float = 1000) -> str:
-    return json.dumps(
-        {"id": id, "type": "edit", "wiki": "enwiki", "title": "Mars", "timestamp": timestamp}
-    )
+def make_line(id: int, timestamp: float = 1000, **extra) -> str:
+    edit = {"id": id, "type": "edit", "wiki": "enwiki", "title": "Mars", "timestamp": timestamp}
+    return json.dumps(edit | extra)
 
 
 def make_pipeline(
@@ -45,8 +46,12 @@ def make_pipeline(
     time = time or FakeTime()
     source, broadcaster = FakeSource(), RecordingBroadcaster()
     stats, clock = RollingStats(), StreamClock(monotonic=time)
-    summarizer = Summarizer(FakeProvider([]), stats, clock, broadcaster, monotonic=time)
-    pipeline = Pipeline(source, stats, clock, broadcaster, summarizer, monotonic=time)
+    ai = FakeProvider([])
+    summarizer = Summarizer(ai, stats, clock, broadcaster, monotonic=time)
+    reviewer = FlagReviewer(ai, VandalismDetector(), broadcaster, monotonic=time)
+    pipeline = Pipeline(
+        source, stats, clock, broadcaster, summarizer, reviewer, monotonic=time
+    )
     return pipeline, broadcaster, source
 
 
@@ -170,6 +175,17 @@ def test_restart_clears_everything_so_the_recording_can_play_again():
     pipeline.handle_line(make_line(1))  # not a duplicate any more
     pipeline.publish_edits()
     assert ids(broadcaster.messages[-1]) == ["enwiki:1"]
+
+
+def test_suspicious_edit_is_flagged_once_and_forgotten_on_restart():
+    pipeline, broadcaster, _ = make_pipeline()
+    blanked = make_line(1, length={"old": 300, "new": 0})
+    pipeline.handle_line(blanked)
+    pipeline.handle_line(blanked)  # a duplicate
+    assert [message["type"] for message in broadcaster.messages] == ["flag"]
+    assert len(pipeline.snapshot()["flags"]) == 1
+    pipeline.restart()
+    assert pipeline.snapshot()["flags"] == []
 
 
 def test_health_before_the_first_edit():

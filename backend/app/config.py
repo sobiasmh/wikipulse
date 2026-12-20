@@ -19,8 +19,9 @@ class Settings:
     # repr=False keeps the key out of logs if the settings are ever printed.
     gemini_api_key: str = field(default="", repr=False)  # empty means use the fake AI
     gemini_model: str = DEFAULT_GEMINI_MODEL
-    ai_calls_per_minute: int = 5
-    ai_calls_per_day: int = 20
+    # A little below Gemini's free limits, which were 15 and 500 in December 2026.
+    ai_calls_per_minute: int = 10
+    ai_calls_per_day: int = 450
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] = os.environ) -> "Settings":
@@ -52,8 +53,8 @@ class Settings:
             contact=contact,
             gemini_api_key=gemini_api_key,
             gemini_model=env.get("GEMINI_MODEL", "").strip() or DEFAULT_GEMINI_MODEL,
-            ai_calls_per_minute=_whole_number(env, "AI_CALLS_PER_MINUTE", default=5),
-            ai_calls_per_day=_whole_number(env, "AI_CALLS_PER_DAY", default=20),
+            ai_calls_per_minute=_whole_number(env, "AI_CALLS_PER_MINUTE", default=10),
+            ai_calls_per_day=_whole_number(env, "AI_CALLS_PER_DAY", default=450),
         )
 
 

@@ -17,9 +17,11 @@ from app.broadcast import Broadcaster, Subscriber
 from app.clock import StreamClock
 from app.config import SAMPLE_FILE, Settings
 from app.pipeline import Pipeline
+from app.review import FlagReviewer
 from app.stats import RollingStats
 from app.stream_client import EventSource, LiveSource, ReplaySource
 from app.summary import FAKE_SUMMARY, Summarizer
+from app.vandalism import VandalismDetector
 
 logger = logging.getLogger(__name__)
 
@@ -42,13 +44,16 @@ def create_app(source: EventSource, ai: AiProvider) -> FastAPI:
     stats = RollingStats()
     clock = StreamClock(source.speed)
     summarizer = Summarizer(ai, stats, clock, broadcaster)
-    pipeline = Pipeline(source, stats, clock, broadcaster, summarizer)
+    reviewer = FlagReviewer(ai, VandalismDetector(), broadcaster)
+    pipeline = Pipeline(source, stats, clock, broadcaster, summarizer, reviewer)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         # Keep the tasks, so they can be stopped when the app shuts down. They are separate,
         # so a slow or failing AI never holds up the stream.
-        tasks = [asyncio.create_task(pipeline.run()), asyncio.create_task(summarizer.run())]
+        tasks = [
+            asyncio.create_task(part.run()) for part in (pipeline, summarizer, reviewer)
+        ]
         yield
         for task in tasks:
             task.cancel()

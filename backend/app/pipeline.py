@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from app.broadcast import Broadcaster
 from app.clock import StreamClock
 from app.events import Event, SkipEvent, parse_event
+from app.review import FlagReviewer
 from app.stats import MINUTE, RollingStats
 from app.stream_client import EventSource
 from app.summary import Summarizer
@@ -32,6 +33,7 @@ class Pipeline:
         clock: StreamClock,
         broadcaster: Broadcaster,
         summarizer: Summarizer,
+        reviewer: FlagReviewer,
         monotonic: Callable[[], float] = time.monotonic,
     ):
         self._source = source
@@ -39,6 +41,7 @@ class Pipeline:
         self._clock = clock
         self._broadcaster = broadcaster
         self._summarizer = summarizer
+        self._reviewer = reviewer
         self._monotonic = monotonic
         self._waiting: list[Event] = []  # edits not sent to browsers yet
         self._recent: deque[Event] = deque(maxlen=SNAPSHOT_EDITS)  # edits already sent
@@ -94,6 +97,7 @@ class Pipeline:
         if self._started_at is None:
             self._started_at = event.timestamp
         self._waiting.append(event)
+        self._reviewer.check(event)
 
     def publish_edits(self) -> None:
         if self._waiting:
@@ -114,6 +118,7 @@ class Pipeline:
         self._stats.clear()
         self._clock.reset()
         self._summarizer.clear()
+        self._reviewer.clear()
         self._started_at = None
         self._waiting = []
         self._recent.clear()
@@ -127,6 +132,7 @@ class Pipeline:
             "stats": self._stats_message(),
             "status": self._status_message(),
             "summary": self._summarizer.message(),
+            "flags": self._reviewer.flags(),
         }
 
     def health(self) -> dict:
