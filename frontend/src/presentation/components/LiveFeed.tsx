@@ -47,9 +47,12 @@ export default function LiveFeed({ edits, wikis, flags }: Props) {
         />
       }
     >
-      <p className="hint">Filters change the feed only, not the statistics.</p>
+      <p className="hint">
+        {isPaused ? describePause(countNew()) : 'Filters change the feed only, not the statistics.'}
+      </p>
       <div className="feed-list">
-        {isHeld && <NewEditsButton count={countNew()} onClick={showNewest} />}
+        {/* Someone who pressed pause wants it to stay still, so only offer this after scrolling. */}
+        {isHeld && !isPaused && <NewEditsButton count={countNew()} onClick={showNewest} />}
         {rows.length === 0 && (
           <p className="empty">
             {shown.length === 0 ? 'Waiting for the first edits…' : 'No recent edits match the filters.'}
@@ -69,6 +72,12 @@ export default function LiveFeed({ edits, wikis, flags }: Props) {
     const waiting = editsSince(shown, edits)
     return waiting && filterEdits(waiting, filter).length
   }
+}
+
+function describePause(count: number | null): string {
+  if (count === null) return 'Paused. Many new edits waiting.'
+  if (count === 0) return 'Paused. No new edits yet.'
+  return `Paused. ${formatCount(count)} new ${count === 1 ? 'edit' : 'edits'} waiting.`
 }
 
 function NewEditsButton({ count, onClick }: { count: number | null; onClick: () => void }) {

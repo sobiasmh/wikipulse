@@ -613,12 +613,16 @@ button {
   gap: 1rem;
 }
 
-/* Two lines at most. Browsers still need the old -webkit- names for this. */
-.edit-title {
+/* Cut long text after a few lines. Browsers still need the old -webkit- names for this. */
+.edit-title,
+.edit-comment {
   display: -webkit-box;
   overflow: hidden;
-  font-weight: 600;
   -webkit-box-orient: vertical;
+}
+
+.edit-title {
+  font-weight: 600;
   -webkit-line-clamp: 2;
 }
 
@@ -669,6 +673,7 @@ button {
 }
 
 .edit-comment {
+  -webkit-line-clamp: 3;
   margin-top: 0.15rem;
   font-size: 0.9375rem;
 }
