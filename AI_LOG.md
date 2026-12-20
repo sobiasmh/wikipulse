@@ -27,7 +27,7 @@ These are five real moments from the work.
 
 **Kept:** sending Gemini a few statistics instead of raw edits, and telling it never to guess why a page is busy.
 
-**Changed, twice:** the first real summary listed eight pages, including Wikidata item codes that mean nothing to a reader. It now gets Wikipedia articles only and names three at most. Later, a review of a screenshot showed the summary saying 883 edits a minute beside a live card saying 1,626. Both were right for their own time, but it looked like a bug, so the summary no longer gives numbers.
+**Changed, twice:** the first real summary listed eight pages, including Wikidata item codes that mean nothing to a reader. It now gets Wikipedia articles only and names three at most. Later, I asked another AI to review a screenshot, and it pointed out the summary saying 883 edits a minute beside a live card saying 1,626. Both were right for their own time, but it looked like a bug, so the summary no longer gives numbers.
 
 **Why:** a summary has to be easy to read, and it should not seem to disagree with the rest of the page.
 
@@ -53,7 +53,7 @@ These are five real moments from the work.
 
 ## 5. A number that looked like a bug but was not
 
-**Asked:** why edits per minute jumped from 871 to 1,634. It could have been duplicates, or old edits counted again after a reconnect. I wanted evidence before any code changed.
+**Asked:** why edits per minute jumped from 871 to 1,634. It could have been duplicates, or old edits counted again after a reconnect. The same AI review suggested getting evidence before changing any code, and I agreed.
 
 **What we did:** Claude ran the app beside a separate simple counter on the same live stream for seven minutes, and cut the app's connection on purpose. There were no duplicates, and the reconnect did not raise the count. During the test, a real burst took the app from 1,154 to 2,691 edits a minute, while the separate counter went from 1,183 to 2,727.
 
