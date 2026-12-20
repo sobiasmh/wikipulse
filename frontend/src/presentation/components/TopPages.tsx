@@ -8,6 +8,7 @@ interface Props {
 
 // <bdi> keeps right-to-left titles, such as Persian, from jumbling the text around them.
 export default function TopPages({ pages, isStale }: Props) {
+  const most = pages[0]?.edits ?? 1 // the list is already sorted
   return (
     <section className="panel top-pages" aria-labelledby="top-pages-title">
       <h2 id="top-pages-title">Most-edited pages</h2>
@@ -25,6 +26,7 @@ export default function TopPages({ pages, isStale }: Props) {
                 {formatCount(page.edits)} {page.edits === 1 ? 'edit' : 'edits'}
               </span>
             </div>
+            <div className="page-bar" style={{ width: `${(page.edits / most) * 100}%` }} />
           </li>
         ))}
       </ol>

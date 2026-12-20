@@ -14,7 +14,10 @@ export default function StatusBadge({ connection, stream }: Props) {
   // role="status" makes screen readers announce the text when it changes.
   return (
     <p role="status" className={`status status-${level}`}>
-      <span aria-hidden="true">{icons[level]}</span> {text}
+      <span className="status-icon" aria-hidden="true">
+        {icons[level]}
+      </span>{' '}
+      {text}
     </p>
   )
 }

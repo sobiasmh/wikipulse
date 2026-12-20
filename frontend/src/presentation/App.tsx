@@ -1,23 +1,28 @@
 import EditsPerMinute from './components/EditsPerMinute'
 import LiveFeed from './components/LiveFeed'
+import Logo from './components/Logo'
 import StatusBadge from './components/StatusBadge'
 import TopPages from './components/TopPages'
 import { usePulse } from './hooks/usePulse'
 import './styles.css'
 
 export default function App() {
-  const { edits, stats, status, connection } = usePulse()
+  const { edits, stats, status, trend, connection } = usePulse()
   // Without our own connection, the numbers on screen stop changing.
   const isStale = connection === 'reconnecting'
 
   return (
     <main>
       <header className="page-header">
-        <h1>WikiPulse</h1>
+        <Logo />
+        <div className="page-name">
+          <h1>WikiPulse</h1>
+          <p className="hint">What Wikipedia is editing right now</p>
+        </div>
         <StatusBadge connection={connection} stream={status} />
       </header>
       <div className={isStale ? 'numbers stale' : 'numbers'}>
-        <EditsPerMinute stats={stats} isStale={isStale} />
+        <EditsPerMinute stats={stats} trend={trend} isStale={isStale} />
         <TopPages pages={stats?.topPages ?? []} isStale={isStale} />
       </div>
       <LiveFeed edits={edits} />

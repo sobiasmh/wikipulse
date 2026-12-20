@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Edit, PulseUpdate } from './models'
-import { applyUpdate, emptyState, MAX_EDITS } from './pulseState'
+import { applyUpdate, emptyState, MAX_EDITS, MAX_TREND } from './pulseState'
 
 function makeEdits(...ids: string[]): Edit[] {
   return ids.map((id) => ({
@@ -44,6 +44,17 @@ describe('applyUpdate', () => {
     const state = applyUpdate(emptyState, { type: 'edits', edits: many })
     expect(state.edits).toHaveLength(MAX_EDITS)
     expect(state.edits[0].id).toBe(String(MAX_EDITS + 49))
+  })
+
+  it('records the trend, but not while warming up, and starts again on a snapshot', () => {
+    const add = (state: typeof emptyState, editsPerMinute: number, isWarmingUp = false) =>
+      applyUpdate(state, { type: 'stats', stats: { editsPerMinute, topPages: [], isWarmingUp } })
+
+    let state = add(add(add(emptyState, 1, true), 10), 20)
+    expect(state.trend).toEqual([10, 20])
+    for (let n = 0; n < MAX_TREND; n++) state = add(state, n)
+    expect(state.trend).toHaveLength(MAX_TREND)
+    expect(applyUpdate(state, snapshot).trend).toEqual([2])
   })
 
   it('updates stats and status without touching the edits', () => {
