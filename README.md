@@ -70,7 +70,7 @@ npm run lint
 npm run build
 ```
 
-There are 194 backend tests and 66 frontend tests. None of them needs a network or a key.
+There are 195 backend tests and 66 frontend tests. None of them needs a network or a key.
 
 http://localhost:8000/health shows the stream's status, the last event time, the number of open dashboards, and how many events were skipped and why.
 
@@ -133,7 +133,7 @@ The frontend has three layers. `domain/` holds the data types and plain function
 ## Known limits
 
 - **Possible vandalism is only a hint.** The stream gives an edit's size and comment, not the changed text. Neither the rules nor the AI has seen what was written.
-- **The rules raise false alarms.** In one live run, the colour code `#ffffff` in an automatic comment was flagged as repeated letters. The comment rules also only know English words.
+- **The rules raise false alarms.** In one live run, seven quick category changes to one image were flagged, though they looked like ordinary tidying. The rude-word list is English only.
 - **The AI can make mistakes.** In the screenshot above, it misspelled a Marathi page title by using one letter from another alphabet. The top pages list comes straight from the data, so it has the correct spelling.
 - **A hidden order could still sway the AI** about other weak signs in the same batch. Strong signs always stay.
 - **The free AI quota can run out.** The app makes up to two calls a minute, so the default 450 calls last about 3 hours 45 minutes of viewing a day. After that, flags still appear and the summary is marked as unavailable. The count restarts if the backend restarts.

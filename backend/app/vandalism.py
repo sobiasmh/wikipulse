@@ -28,9 +28,9 @@ REVERT = re.compile(
     r"\b(revert(s|ed|ing)?|undid|undo|undone|rollback|rolled back|restored?|rvv?)\b",
     re.IGNORECASE,
 )
-# Wikipedia adds section names, links and web addresses to comments. Those are not the
-# person's own words.
-NOT_OWN_WORDS = re.compile(r"/\*.*?\*/|\[\[.*?\]\]|https?://\S+")
+# Wikipedia adds section names, links, web addresses and colour codes such as "#ffffff" to
+# comments. Those are not the person's own words.
+NOT_OWN_WORDS = re.compile(r"/\*.*?\*/|\[\[.*?\]\]|https?://\S+|#[0-9a-fA-F]{3,8}\b")
 
 
 @dataclass(frozen=True)

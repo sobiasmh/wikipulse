@@ -85,6 +85,7 @@ def test_suspicious_comments_are_weak(comment, reason):
         "/* STUPID GIRL (SONG BY GARBAGE) */ fixed date",  # a section name
         "added [[DUMB AND DUMBER TO]]",  # a link
         "source https://example.com/aaaaaaa",
+        "new page with 'background:#ffffff;'",  # a colour code
         "修正了日期和人口数据并且更新了来源",  # this script has no capital letters
         "Reverted unreferenced material",
     ],
